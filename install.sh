@@ -18,8 +18,8 @@
 #   LINGBOX_VERSION   Version to install (e.g. "0.5.0" or "v0.5.0");
 #                     default "latest"
 #   LINGBOX_INSTALL_DIR   Same as --install-dir
-#   LINGBOX_NO_SHELL_SETUP   Set to 1 to skip the `lb` alias and tab-completion
-#                            setup in your shell's rc file
+#   LINGBOX_NO_SHELL_SETUP   Set to 1 to skip the `lb` alias, subcommand
+#                            aliases, and tab-completion setup in your rc file
 
 set -euo pipefail
 
@@ -45,7 +45,7 @@ Environment:
   LINGBOX_VERSION       Version to install (e.g. "0.5.0" or "v0.5.0");
                         default "latest"
   LINGBOX_INSTALL_DIR   Same as --install-dir
-  LINGBOX_NO_SHELL_SETUP   Set to 1 to skip shell setup (lb alias, completion)
+  LINGBOX_NO_SHELL_SETUP   Set to 1 to skip shell setup (lb & subcommand aliases, completion)
 EOF
   exit "${1:-0}"
 }
@@ -278,7 +278,7 @@ elif [[ "$(command -v "$BIN_NAME")" != "$INSTALL_DIR/$BIN_NAME" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Shell integration: lb alias + tab completion
+# 6. Shell integration: lb alias, subcommand aliases + tab completion
 # ---------------------------------------------------------------------------
 
 # The binary owns this logic: it rewrites a marked block in the rc file, so

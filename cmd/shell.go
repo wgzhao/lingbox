@@ -9,23 +9,25 @@ import (
 
 var shellCmd = &cobra.Command{
 	Use:   "shell",
-	Short: "Set up shell integration (lb alias, tab completion)",
+	Short: "Set up shell integration (lb alias, subcommand aliases, tab completion)",
 	Long: `Write lingbox's shell integration into your shell's rc file.
 
-The integration adds an "lb" alias for lingbox and loads lingbox's tab
-completion script. It is stored between marker comments and rewritten in
-place on every run, so upgrading never adds a second copy.`,
+The integration adds the "lb" alias, short "lb*" aliases for all subcommands
+(see "lingbox shell aliases"), and loads lingbox's tab completion script. It is
+stored between marker comments and rewritten in place on every run, so
+upgrading never adds a second copy.`,
 }
 
 var shellInstallCmd = &cobra.Command{
 	Use:   "install",
-	Short: "Add the lb alias and tab completion to your shell's rc file",
-	Long: `Add an "lb" alias for lingbox and load tab completion into the rc file of
-your login shell ($SHELL).
+	Short: "Add lb, subcommand aliases, and tab completion to your shell's rc file",
+	Long: `Add the "lb" alias, short "lb*" aliases for all subcommands, and tab
+completion into the rc file of your login shell ($SHELL).
 
 The snippet is delimited by marker comments. Running this again after an
 upgrade updates the snippet in place and removes any duplicate copies.
 
+Use --no-aliases to install only "lb" and tab completion.
 Use --shell to override shell detection and --rc to target a specific file.`,
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
@@ -34,8 +36,14 @@ Use --shell to override shell detection and --rc to target a specific file.`,
 		shellName, _ := cmd.Flags().GetString("shell")
 		rc, _ := cmd.Flags().GetString("rc")
 		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		noAliases, _ := cmd.Flags().GetBool("no-aliases")
 
-		res, err := shell.Install(shell.Options{Shell: shellName, RC: rc, DryRun: dryRun})
+		res, err := shell.Install(shell.Options{
+			Shell:     shellName,
+			RC:        rc,
+			DryRun:    dryRun,
+			NoAliases: noAliases,
+		})
 		if err != nil {
 			return err
 		}
@@ -48,11 +56,15 @@ Use --shell to override shell detection and --rc to target a specific file.`,
 			return nil
 		}
 
+		features := "lb alias, subcommand aliases, tab completion"
+		if noAliases {
+			features = "lb alias, tab completion"
+		}
 		switch {
 		case res.Created:
-			fmt.Fprintf(out, "Added shell integration to %s (%s): lb alias, tab completion.\n", res.RC, res.Shell)
+			fmt.Fprintf(out, "Added shell integration to %s (%s): %s.\n", res.RC, res.Shell, features)
 		case res.Changed:
-			fmt.Fprintf(out, "Updated shell integration in %s (%s): lb alias, tab completion.\n", res.RC, res.Shell)
+			fmt.Fprintf(out, "Updated shell integration in %s (%s): %s.\n", res.RC, res.Shell, features)
 		default:
 			fmt.Fprintf(out, "Shell integration in %s is already up to date.\n", res.RC)
 		}
@@ -65,7 +77,7 @@ Use --shell to override shell detection and --rc to target a specific file.`,
 
 var shellUninstallCmd = &cobra.Command{
 	Use:           "uninstall",
-	Short:         "Remove the lb alias and tab completion from your shell's rc file",
+	Short:         "Remove lingbox aliases and tab completion from your shell's rc file",
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -95,6 +107,15 @@ var shellUninstallCmd = &cobra.Command{
 	},
 }
 
+var shellAliasesCmd = &cobra.Command{
+	Use:   "aliases",
+	Short: "Print all subcommand aliases managed by shell integration",
+	Args:  cobra.NoArgs,
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Fprint(cmd.OutOrStdout(), shell.FormatAliasTable())
+	},
+}
+
 func actionWord(res shell.Result) string {
 	switch {
 	case res.Created:
@@ -118,6 +139,7 @@ func init() {
 			return nil, cobra.ShellCompDirectiveDefault
 		})
 	}
-	shellCmd.AddCommand(shellInstallCmd, shellUninstallCmd)
+	shellInstallCmd.Flags().Bool("no-aliases", false, "Skip per-subcommand lb* aliases (install only lb and tab completion)")
+	shellCmd.AddCommand(shellInstallCmd, shellUninstallCmd, shellAliasesCmd)
 	rootCmd.AddCommand(shellCmd)
 }
