@@ -542,6 +542,34 @@ cat photo.png | ./lingbox imgcat
 
 ```
 
+### 剪贴板复制 (copy / clip)
+
+将文件或标准输入复制到系统剪贴板，支持**跨 SSH** 使用（原理同 iTerm2 的 `it2copy`）。
+
+- **SSH 会话下**：自动发送标准 OSC 52 转义序列，由本地终端写入本机剪贴板（支持 iTerm2、WezTerm、Kitty、Ghostty、Warp、Alacritty、VS Code 终端，自动适配 `tmux` / GNU `screen` 透传）。
+- **本地会话下**：优先调用系统原生剪贴板工具（`pbcopy`、`wl-copy`、`xclip`、`xsel`、`clip.exe`），无桌面环境时自动回退到 OSC 52。
+
+```bash
+# 从管道复制到剪贴板
+cat app.yaml | ./lingbox copy
+
+# 复制文件内容（支持多个文件，支持别名 clip）
+./lingbox copy ~/.ssh/id_ed25519.pub
+./lingbox clip part1.txt part2.txt
+
+# 去除末尾换行符（适合复制路径、Token 等单行输出）
+pwd | ./lingbox copy -t
+
+# 强制使用 OSC 52 或本地剪贴板
+./lingbox copy -m osc52 report.txt
+./lingbox copy -m native report.txt
+
+# 静默模式（不向 stderr 输出状态提示）
+cat token.txt | ./lingbox copy -q
+```
+
+> 提示：在 iTerm2 中需勾选 `Settings > General > Selection > Applications in terminal may access clipboard`；在 `tmux` 中需开启 `set -g allow-passthrough on`。
+
 ### SSL 工具 (ssl)
 
 #### 证书查看 (ssl cert)
@@ -807,6 +835,7 @@ GitHub Actions 会自动：
 | `base` | 进制转换 | `base FF -f hex` |
 | `date` | 日期计算 | `date diff 2026-01-01 2026-07-26` |
 | `imgcat` | 终端图片显示 | `imgcat photo.jpg` |
+| `copy` | 复制到剪贴板（支持跨 SSH OSC 52） | `cat file.txt \| copy` |
 | `ssl` | SSL 证书查看 | `ssl cert server.crt` |
 | `ssl host` | TLS 主机扫描 | `ssl host www.baidu.com` |
 | `plate` | 车牌归属地查询 | `plate 湘` |

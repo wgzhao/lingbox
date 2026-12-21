@@ -51,7 +51,7 @@ Example: `cmd/url.go` parses `-e`/`-d` flags and calls `url.Encode()`/`url.Decod
 
 ### Entry Point
 
-`main.go` calls `cmd.Execute()` — the root Cobra command which adds all subcommands (`url`, `base64`, `hash`, `jwt`, `otp`, `base`, `bcrypt`, `bmi`, `qrcode`, `qrdecode`, `password`, `uuid`, `date`, `cron`, `json`, `convert`, `unicode`, `text`, `cnnum`, `idcard`, `color`, `ssl`, `plate`, `ipcalc`, `webserver`, `dbf`, `ipgeo`, `shell`).
+`main.go` calls `cmd.Execute()` — the root Cobra command which adds all subcommands (`url`, `base64`, `hash`, `jwt`, `otp`, `base`, `bcrypt`, `bmi`, `qrcode`, `qrdecode`, `password`, `uuid`, `date`, `cron`, `json`, `convert`, `unicode`, `text`, `cnnum`, `idcard`, `color`, `imgcat`, `copy`, `ssl`, `plate`, `ipcalc`, `webserver`, `dbf`, `ipgeo`, `shell`).
 
 ### Dependencies
 
@@ -100,6 +100,7 @@ cmd/
   idcard.go              # Chinese ID card validation and generation
   color.go               # Color code conversion (Hex/RGB/HSL)
   imgcat.go              # Terminal image display
+  copy.go                # Clipboard copy (native + SSH OSC 52)
   ssl.go                 # SSL tools: cert inspection + host scanning
   plate.go               # License plate region lookup
   ipcalc.go              # IPv4 subnet calculator (ipcalc.pl port)
@@ -190,6 +191,10 @@ internal/
     imgcat_test.go
     browse.go            # Multi-image interactive browser
     browse_test.go
+  clip/
+    clip.go              # OSC 52 encoding, SSH/tmux/screen detection, dispatch
+    native.go            # Local OS clipboard backends (pbcopy, wl-copy, xclip, xsel, clip.exe)
+    clip_test.go
   ssl/
     cert.go              # X.509 certificate parsing & inspection
     cert_test.go

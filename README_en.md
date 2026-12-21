@@ -522,6 +522,34 @@ cat photo.png | ./lingbox imgcat
 
 ```
 
+### Clipboard Copy (copy / clip)
+
+Copy files or standard input to your system clipboard, working seamlessly both locally and **over SSH** (like iTerm2's `it2copy`).
+
+- **Over SSH**: automatically emits an OSC 52 terminal escape sequence so your local terminal writes directly to your local clipboard (supported by iTerm2, WezTerm, Kitty, Ghostty, Warp, Alacritty, VS Code terminal, with automatic `tmux` / GNU `screen` DCS passthrough).
+- **Locally**: uses the native OS clipboard tool (`pbcopy`, `wl-copy`, `xclip`, `xsel`, or `clip.exe`), falling back to OSC 52 on headless machines.
+
+```bash
+# Pipe command output to the clipboard
+cat app.yaml | ./lingbox copy
+
+# Copy one or more files (alias: clip)
+./lingbox copy ~/.ssh/id_ed25519.pub
+./lingbox clip part1.txt part2.txt
+
+# Trim trailing newlines (handy for paths, tokens, single-line output)
+pwd | ./lingbox copy -t
+
+# Force OSC 52 or native clipboard backend
+./lingbox copy -m osc52 report.txt
+./lingbox copy -m native report.txt
+
+# Quiet mode (suppress status line on stderr)
+cat token.txt | ./lingbox copy -q
+```
+
+> Note: In iTerm2, enable `Settings > General > Selection > Applications in terminal may access clipboard`. In `tmux`, enable `set -g allow-passthrough on`.
+
 ### SSL Certificate Tools (ssl)
 
 #### Inspecting a certificate file (ssl cert)
@@ -813,6 +841,7 @@ This will automatically trigger GitHub Actions to:
 | `date lunar` | Lunar calendar conversion | `date lunar 2025-01-29` |
 | `cron` | Cron explainer and next runs | `cron '*/5 * * * *'` |
 | `imgcat` | Terminal image display | `imgcat photo.jpg` |
+| `copy` | Copy to clipboard (native + SSH OSC 52) | `cat file.txt \| copy` |
 | `ssl` | SSL certificate inspection | `ssl cert server.crt` |
 | `ssl host` | TLS host scanning | `ssl host www.baidu.com` |
 | `plate` | License plate lookup | `plate 湘` |
