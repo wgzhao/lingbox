@@ -1,0 +1,37 @@
+name: Feature Request / 新功能建议
+description: Propose a new subcommand, flag, or improvement / 建议新子命令、参数或改进
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景 / Problem & Use Case
+      description: 你想解决什么问题？为什么它适合放在离线优先的开发者 CLI 工具集中？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案 / Proposed Solution
+      description: 期望的命令名、常用参数与示例输出（如涉及新子命令，也可以顺便建议 `lb*` 短别名）。
+      placeholder: |
+        lingbox <cmd> [options]
+        # 期望输出
+    validations:
+      required: true
+  - type: dropdown
+    id: offline
+    attributes:
+      label: 是否需要联网 / Offline Capability
+      options:
+        - 完全离线 / Fully offline
+        - 可选联网（如首次下载数据文件并本地缓存）
+        - 需要实时联网
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他补充 / Additional Context
+      description: 可选：参考工具、边界情况或你是否愿意提交 PR。

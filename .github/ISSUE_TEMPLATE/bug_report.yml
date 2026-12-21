@@ -1,0 +1,43 @@
+name: Bug Report / 问题反馈
+description: Report a bug or unexpected behavior in lingbox / 报告 lingbox 的 Bug 或异常行为
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      description: 简要描述遇到的问题以及预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      description: 请附上完整的命令、输入和报错输出。
+      placeholder: |
+        lingbox ...
+        # 输出 / 报错
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: lingbox 版本 / Version
+      description: "`lingbox --version` 或安装方式（Homebrew / install.sh / 源码）"
+      placeholder: v0.15.0 (Homebrew)
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境 / Environment
+      description: 操作系统、架构、终端（如 iTerm2 / Kitty / tmux / SSH）
+      placeholder: macOS 15 arm64, iTerm2, fish
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他补充 / Additional Context
+      description: 可选：截图、相关配置或你尝试过的排查方式。
