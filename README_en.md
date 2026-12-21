@@ -544,8 +544,8 @@ pwd | ./lingbox copy -t
 ./lingbox copy -m osc52 report.txt
 ./lingbox copy -m native report.txt
 
-# Quiet mode (suppress status line on stderr)
-cat token.txt | ./lingbox copy -q
+# Verbose mode (print copied byte count and backend to stderr)
+cat token.txt | ./lingbox copy -v
 ```
 
 > Note: In iTerm2, enable `Settings > General > Selection > Applications in terminal may access clipboard`. In `tmux`, enable `set -g allow-passthrough on`.

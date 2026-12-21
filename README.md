@@ -564,8 +564,8 @@ pwd | ./lingbox copy -t
 ./lingbox copy -m osc52 report.txt
 ./lingbox copy -m native report.txt
 
-# 静默模式（不向 stderr 输出状态提示）
-cat token.txt | ./lingbox copy -q
+# 显示复制字节数与所用后端
+cat token.txt | ./lingbox copy -v
 ```
 
 > 提示：在 iTerm2 中需勾选 `Settings > General > Selection > Applications in terminal may access clipboard`；在 `tmux` 中需开启 `set -g allow-passthrough on`。

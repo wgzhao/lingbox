@@ -38,7 +38,7 @@ may access clipboard". In tmux, enable "set -g allow-passthrough on".`,
 		ptStr, _ := cmd.Flags().GetString("passthrough")
 		target, _ := cmd.Flags().GetString("target")
 		trim, _ := cmd.Flags().GetBool("trim")
-		quiet, _ := cmd.Flags().GetBool("quiet")
+		verbose, _ := cmd.Flags().GetBool("verbose")
 
 		method, err := clip.ParseMethod(methodStr)
 		if err != nil {
@@ -64,11 +64,11 @@ may access clipboard". In tmux, enable "set -g allow-passthrough on".`,
 			return err
 		}
 
-		if !quiet {
+		if verbose {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Copied %s to clipboard (%s)\n", clip.FormatBytes(res.Bytes), res.Backend)
-			if res.Warning != "" {
-				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %s\n", res.Warning)
-			}
+		}
+		if res.Warning != "" {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %s\n", res.Warning)
 		}
 		return nil
 	},
@@ -106,7 +106,7 @@ func init() {
 	copyCmd.Flags().String("passthrough", "auto", "Multiplexer passthrough for OSC 52: auto, tmux, screen, or none")
 	copyCmd.Flags().String("target", "c", "OSC 52 clipboard selection target (e.g. c for clipboard, p for primary)")
 	copyCmd.Flags().BoolP("trim", "t", false, "Trim trailing newline characters before copying")
-	copyCmd.Flags().BoolP("quiet", "q", false, "Suppress status message on stderr")
+	copyCmd.Flags().BoolP("verbose", "v", false, "Print copied byte count and backend to stderr")
 	rootCmd.AddCommand(copyCmd)
 }
 
