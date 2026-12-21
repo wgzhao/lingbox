@@ -211,8 +211,11 @@ internal/
     ipcalc_test.go
   webserver/
     webserver.go         # Serve loop, startup message, request logging
-    handler.go           # File handler: listings, MIME types, error pages
+    handler.go           # File handler: listings, MIME types, error pages, upload routing
+    upload.go            # Streaming POST/PUT uploads, atomic save, rename/overwrite, HTML widget
+    qr.go                # LAN IP detection and terminal QR rendering
     webserver_test.go
+    upload_test.go
   dbf/
     dbf.go               # Header/field parsing, Open/Rows (ipcalc-style pure Go)
     encoding.go          # Language driver ID -> code page table, GBK etc.
