@@ -40,36 +40,14 @@ For Homebrew or source installs, run `lingbox shell install` once to add the
 
 ## Features
 
-- **URL Encoding/Decoding**: Encode and decode URL strings
-- **Base64 Encoding/Decoding**: Encode and decode Base64 strings (supports URL-safe mode)
-- **Hashing & HMAC**: Compute MD5, SHA-1/2, SM3, CRC32 and HMAC digests of strings, files, or stdin (`hash`)
-- **JWT Decoding**: Decode header and claims, check time claims, and verify HS/RS/PS/ES signatures (`jwt`)
-- **One-Time Passwords**: Generate TOTP/HOTP codes from base32 secrets or `otpauth://` URIs (`otp`)
-- **BCrypt Password Hashing**: Generate and verify bcrypt password hashes
-- **QR Code Generation**: Generate QR codes as PNG, JPG, or GIF images
-- **QR Code Decoding**: Extract text from PNG, JPG, or GIF QR images (`qrdecode`)
-- **Password Generation**: Generate secure random passwords with customizable options
-- **UUID Generation**: Generate UUIDs (v1, v4, v7) in bulk
-- **Format Conversion**: Convert between JSON, YAML, CSV, and Markdown (pandoc-style `-i`/`-o`/`-t`)
-- **JSON Formatting & Validation**: Re-indent JSON and validate its syntax (`json format`, `json verify`)
-- **Unicode Encoding/Decoding**: Encode text to \uXXXX escapes and decode back
-- **Text Transforms**: Case conversion, HTML/JSON escapes, full/half-width, and text statistics (`text`)
-- **Chinese Numerals**: Convert Arabic ↔ Chinese numerals, lowercase or financial uppercase (`cnnum`; `rmb` alias defaults to uppercase)
-- **Chinese ID Card**: Validate 15/18-digit IDs and generate synthetic test numbers (`idcard`)
-- **Color Conversion**: Convert between Hex, RGB, HSL, and named colors
-- **BMI Calculator**: Calculate Body Mass Index from height and weight
-- **Number Base Conversion**: Convert between binary, octal, decimal, and hexadecimal
-- **Date & Timestamp Tools**: Add/subtract days, diff dates, and convert Unix/RFC3339/timezones (`date add|diff|ts`)
-- **Chinese Lunar Calendar**: Gregorian ↔ lunar conversion, leap months, 24 solar terms, sexagenary cycle, zodiac (`date lunar`)
-- **Cron Expressions**: Explain schedules and list upcoming run times (`cron`)
-- **Terminal Image Display**: Display images directly in the terminal (iTerm2/Kitty/half-block/ASCII)
-- **SSL Certificate Inspection**: Inspect X.509 certificates (subject, issuer, key strength, validity, extensions)
-- **SSL Host Scanning**: Scan a host's TLS protocols, cipher suites with security ratings, and certificate trust
-- **License Plate Lookup**: Query Chinese license plate codes by province (`plate`)
-- **IPv4 Subnet Calculator**: Calculate networks, broadcast, wildcard masks, and host ranges; sub-/supernets, deaggregation, and splitting (`ipcalc`)
-- **Temporary Web Server**: Serve a directory over HTTP with python `http.server`-style listings and logs (`webserver`)
-- **DBF File Reading**: Read dBase/FoxPro tables (`dbf info|view|export`), with GBK/GB18030/Big5 decoding and .fpt/.dbt memo support
-- **IP Geolocation**: Look up the region and ISP of IPv4 and IPv6 addresses from the qqwry.ipdb database (`ipgeo`); the database is downloaded on first use and cached
+- **Encoding & Security**: URL, Base64, Unicode, Hash/HMAC (including SM3), JWT verification, TOTP/HOTP, BCrypt
+- **Formats & Text**: JSON/YAML/CSV/Markdown conversion, JSON format & verify, case/escape/width transforms, DBF reading
+- **Network & Ops**: IPv4 subnet calculator, offline IP geolocation (qqwry), SSL cert & TLS scan, temp HTTP server (with upload & QR), Cron
+- **Terminal & Media**: Cross-platform & SSH OSC 52 clipboard copy, inline terminal images (iTerm2/Kitty), QR code generation & decoding
+- **Chinese Offline Data**: Lunar calendar/solar terms/sexagenary cycle, ID card check & generate, license plate lookup, Chinese numerals & RMB uppercase
+- **Generators & Calculators**: Secure passwords, UUIDs (v1/v4/v7), date & timestamp tools, base & color conversion, BMI
+
+See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 29 functional subcommands and `lb*` aliases.
 
 ## Requirements
 
