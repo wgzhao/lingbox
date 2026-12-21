@@ -1,8 +1,12 @@
-# lingbox
+<p align="center">
+  <img src="docs/logo.png" alt="lingbox logo" width="128">
+</p>
 
-玲珑盒，一款工具集 - A collection of useful utility tools for developers.
+<h1 align="center">lingbox</h1>
 
-> [中文文档](README.md)
+<p align="center">玲珑盒 — an offline-first CLI toolbox for developers.</p>
+
+<p align="center"><a href="README.md">中文文档</a> · <a href="docs/commands_en.md">Command Reference</a></p>
 
 ## Installation
 

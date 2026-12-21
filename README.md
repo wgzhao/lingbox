@@ -1,8 +1,12 @@
-# lingbox
+<p align="center">
+  <img src="docs/logo.png" alt="lingbox logo" width="128">
+</p>
 
-玲珑盒，一款实用的开发者工具集。
+<h1 align="center">lingbox</h1>
 
-> [English Documentation](README_en.md)
+<p align="center">玲珑盒，一款离线优先的开发者工具集。</p>
+
+<p align="center"><a href="README_en.md">English Documentation</a> · <a href="docs/commands.md">完整命令手册</a></p>
 
 ## 安装
 
