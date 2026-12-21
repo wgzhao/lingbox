@@ -681,12 +681,25 @@ directory listings, and error pages.
 
 # Port 0 picks a free port (shown in the startup message)
 ./lingbox webserver 0
+
+# Enable file uploads (browser drag-and-drop, curl -F, curl -T) with LAN QR code
+./lingbox webserver -u --qr
+
+# Enable uploads and overwrite existing files instead of renaming
+./lingbox webserver -u --overwrite -d /tmp/inbox 8080
+
+# Upload via curl
+curl -F "file=@report.tar.gz" http://127.0.0.1:8000/
+curl -T report.tar.gz http://127.0.0.1:8000/
 ```
 
 Serves files with MIME type detection, index.html support, percent-decoded
 paths, and directory listings. Path traversal attempts ("..") are blocked.
-Request logs go to stderr in python's format; Ctrl-C stops the server
-gracefully ("Keyboard interrupt received, exiting.").
+With `-u/--upload`, files are streamed to a temporary file and renamed
+atomically; duplicate filenames are renamed (`foo (1).txt`) unless
+`--overwrite` is passed, and `/_upload` remains accessible even when
+`index.html` exists. Request logs go to stderr in python's format; Ctrl-C
+stops the server gracefully ("Keyboard interrupt received, exiting.").
 
 ### DBF File Reading (dbf)
 

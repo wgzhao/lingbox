@@ -15,13 +15,34 @@ import (
 	"strings"
 )
 
-// Handler returns an http.Handler serving files from dir, mirroring
+// Handler returns a read-only http.Handler serving files from dir, mirroring
 // Python's http.server.SimpleHTTPRequestHandler: directory listings,
 // index.html support, URL decoding, MIME types, and path traversal
 // protection.
 func Handler(dir string) http.Handler {
+	return HandlerWithOptions(dir, HandlerOptions{})
+}
+
+// HandlerWithOptions returns an http.Handler serving files from dir with
+// optional upload support (POST multipart/form-data and PUT).
+func HandlerWithOptions(dir string, opts HandlerOptions) http.Handler {
 	root := filepath.Clean(dir)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if opts.Upload {
+			switch r.Method {
+			case http.MethodPost:
+				handlePostUpload(w, r, root, opts)
+				return
+			case http.MethodPut:
+				handlePutUpload(w, r, root, opts)
+				return
+			case http.MethodGet:
+				if r.URL.Path == "/_upload" {
+					serveUploadPage(w)
+					return
+				}
+			}
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			sendError(w, http.StatusNotImplemented, fmt.Sprintf("Unsupported method ('%s')", r.Method))
 			return
@@ -57,7 +78,7 @@ func Handler(dir string) http.Handler {
 					return
 				}
 			}
-			listDirectory(w, p, r.URL.Path)
+			listDirectory(w, p, r.URL.Path, opts.Upload)
 			return
 		}
 		serveFile(w, r, p)
@@ -88,8 +109,8 @@ func translatePath(root, urlPath string) (string, bool) {
 }
 
 // listDirectory renders the directory listing HTML in Python
-// http.server's format.
-func listDirectory(w http.ResponseWriter, dir, urlPath string) {
+// http.server's format, optionally embedding an upload form at the top.
+func listDirectory(w http.ResponseWriter, dir, urlPath string, allowUpload bool) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		sendError(w, http.StatusNotFound, "No permission to list directory")
@@ -101,7 +122,11 @@ func listDirectory(w http.ResponseWriter, dir, urlPath string) {
 
 	title := "Directory listing for " + html.EscapeString(urlPath)
 	var b strings.Builder
-	fmt.Fprintf(&b, "<!DOCTYPE HTML>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>%s</title>\n</head>\n<body>\n<h1>%s</h1>\n<hr>\n<ul>\n", title, title)
+	fmt.Fprintf(&b, "<!DOCTYPE HTML>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>%s</title>\n</head>\n<body>\n<h1>%s</h1>\n<hr>\n", title, title)
+	if allowUpload {
+		b.WriteString(uploadWidgetHTML(urlPath))
+	}
+	b.WriteString("<ul>\n")
 	for _, e := range entries {
 		name := e.Name()
 		display, link := name, url.PathEscape(name)

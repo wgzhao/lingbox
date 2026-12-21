@@ -693,11 +693,23 @@ IP 地址与掩码，计算网络地址、广播地址、Cisco 通配掩码与�
 
 # 端口 0 自动选取空闲端口（启动信息中显示）
 ./lingbox webserver 0
+
+# 开启文件上传（支持浏览器拖拽、curl -F 表单与 curl -T 直传）并打印局域网二维码
+./lingbox webserver -u --qr
+
+# 开启上传且允许覆盖同名文件
+./lingbox webserver -u --overwrite -d /tmp/inbox 8080
+
+# 通过 curl 上传文件
+curl -F "file=@report.tar.gz" http://127.0.0.1:8000/
+curl -T report.tar.gz http://127.0.0.1:8000/
 ```
 
 自动识别 MIME 类型、支持 index.html、URL 解码与目录列表。路径穿越
-（".."）会被拦截。请求日志按 python 格式输出到 stderr；Ctrl-C 优雅退出
-（输出 "Keyboard interrupt received, exiting."）。
+（".."）会被拦截。开启 `-u/--upload` 后，采用流式临时文件原子落盘，默认
+同名文件自动重命名避让（`foo (1).txt`），目录含 `index.html` 时也可访问
+`/_upload` 打开上传页。请求日志按 python 格式输出到 stderr；Ctrl-C 优雅
+退出（输出 "Keyboard interrupt received, exiting."）。
 
 ### DBF 文件读取 (dbf)
 

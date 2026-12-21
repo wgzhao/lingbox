@@ -20,11 +20,14 @@ import (
 
 // Options configures Serve.
 type Options struct {
-	Dir  string    // directory to serve (default ".")
-	Bind string    // bind address (default "" = all interfaces)
-	Port int       // port (default 8000; 0 picks a free port)
-	Out  io.Writer // startup messages (default os.Stdout)
-	Err  io.Writer // request logs (default os.Stderr)
+	Dir       string    // directory to serve (default ".")
+	Bind      string    // bind address (default "" = all interfaces)
+	Port      int       // port (default 8000; 0 picks a free port)
+	Upload    bool      // allow file uploads (browser drag-and-drop, POST, PUT)
+	Overwrite bool      // overwrite existing files on upload instead of renaming
+	QR        bool      // print a terminal QR code for the reachable URL
+	Out       io.Writer // startup messages (default os.Stdout)
+	Err       io.Writer // request logs (default os.Stderr)
 }
 
 // Serve starts the HTTP server and blocks until interrupted (Ctrl-C)
@@ -46,7 +49,13 @@ func Serve(o Options) error {
 		return fmt.Errorf("directory must exist and be a directory: %s", o.Dir)
 	}
 
-	handler := Handler(dir)
+	handler := HandlerWithOptions(dir, HandlerOptions{
+		Upload:    o.Upload,
+		Overwrite: o.Overwrite,
+		OnUpload: func(ev UploadEvent) {
+			fmt.Fprintf(o.Err, "Uploaded %s (%s) -> %s\n", ev.Filename, formatBytes(ev.Size), ev.Path)
+		},
+	})
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(o.Bind, strconv.Itoa(o.Port)),
 		Handler:           logging(handler, o.Err),
@@ -56,7 +65,19 @@ func Serve(o Options) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(o.Out, serveMessage(o.Bind, ln.Addr().(*net.TCPAddr).Port))
+	actualPort := ln.Addr().(*net.TCPAddr).Port
+	fmt.Fprintln(o.Out, serveMessage(o.Bind, actualPort))
+	if o.Upload {
+		fmt.Fprintf(o.Out, "Upload enabled (overwrite: %v) — browser drag & drop, POST -F file=@..., or PUT -T ...\n", o.Overwrite)
+	}
+	if o.QR {
+		primaryURL, otherURLs := accessURLs(o.Bind, actualPort)
+		fmt.Fprintf(o.Out, "URL: %s\n", primaryURL)
+		if len(otherURLs) > 0 {
+			fmt.Fprintf(o.Out, "Other URLs: %s\n", strings.Join(otherURLs, ", "))
+		}
+		_ = writeQR(o.Out, primaryURL)
+	}
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
