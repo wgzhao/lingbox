@@ -2,6 +2,10 @@
   <img src="docs/logo.png" alt="lingbox logo" width="128">
 </p>
 
+<h1 align="center">lingbox</h1>
+
+<p align="center">玲珑盒 — an offline-first CLI toolbox for developers.</p>
+
 <p align="center">
   <a href="https://github.com/wgzhao/lingbox/releases/latest"><img src="https://img.shields.io/github/v/release/wgzhao/lingbox" alt="Latest Release"></a>
   <a href="https://github.com/wgzhao/lingbox/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/wgzhao/lingbox/ci.yml?label=CI" alt="CI"></a>
@@ -9,10 +13,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/wgzhao/lingbox" alt="License"></a>
   <a href="https://github.com/wgzhao/lingbox/releases"><img src="https://img.shields.io/github/downloads/wgzhao/lingbox/total" alt="Downloads"></a>
 </p>
-
-<h1 align="center">lingbox</h1>
-
-<p align="center">玲珑盒 — an offline-first CLI toolbox for developers.</p>
 
 <p align="center"><a href="README.md">中文文档</a> · <a href="docs/commands_en.md">Command Reference</a></p>
 
