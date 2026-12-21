@@ -774,18 +774,26 @@ GBK。带加密标记的表拒绝读取。Microsoft Access（.mdb/.accdb）是�
 
 ## Shell 集成
 
-`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名，并在你登录 shell 的
-启动文件中加载 Tab 补全（`~/.bashrc`、`~/.zshrc` 或
-`~/.config/fish/config.fish`）。脚本安装会自动执行；使用 Homebrew 或源码
-安装时手动执行一次即可：
+`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 29 个功能子命令
+添加带 `lb` 前缀的短别名（如 `lbcp`、`lbws`、`lbip`、`lbqr`），并在你登录
+shell 的启动文件中加载 Tab 补全（`~/.bashrc`、`~/.zshrc` 或
+`~/.config/fish/config.fish`）。`install.sh` 脚本安装会自动执行；使用
+Homebrew 或单独下载二进制安装时手动执行一次即可：
 
 ```bash
+# 安装 lb、全部子命令别名与 Tab 补全
 lingbox shell install
+
+# 仅安装 lb 和 Tab 补全（跳过子命令别名）
+lingbox shell install --no-aliases
+
+# 查看完整别名对照表
+lingbox shell aliases
 ```
 
 配置片段写在标记注释之间，因此升级后再次执行只会原地更新，不会重复追加。
 可用 `--dry-run` 预览结果、`--shell bash|zsh|fish` 覆盖 shell 检测、
-`--rc <file>` 指定目标文件，或用 `lingbox shell uninstall` 移除。
+`--rc <file>` 指定目标文件，或用 `lingbox shell uninstall` 一并移除。
 
 如果更愿意自己管理 shell 配置，也可以直接使用 Cobra 生成的补全脚本：
 

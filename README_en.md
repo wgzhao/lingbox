@@ -767,20 +767,28 @@ Any standard IPIP.net `.ipdb` database file can also be passed via `--db`.
 
 ## Shell Integration
 
-`lingbox shell install` adds an `lb` alias for `lingbox` and loads tab
+`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 29
+functional subcommands (such as `lbcp`, `lbws`, `lbip`, `lbqr`), and loads tab
 completion in your login shell's startup file (`~/.bashrc`, `~/.zshrc`, or
-`~/.config/fish/config.fish`). The install script does this automatically; for
-Homebrew or manual installs, run it once yourself:
+`~/.config/fish/config.fish`). The install script runs this automatically; for
+Homebrew or standalone binary installs, run it once yourself:
 
 ```bash
+# Install lb, all subcommand aliases, and tab completion
 lingbox shell install
+
+# Install only lb and tab completion (skip subcommand aliases)
+lingbox shell install --no-aliases
+
+# Print the full alias mapping table
+lingbox shell aliases
 ```
 
 The snippet is written between marker comments, so running it again after an
 upgrade updates it in place instead of adding a duplicate copy. Use
 `--dry-run` to preview the result, `--shell bash|zsh|fish` to override shell
 detection, `--rc <file>` to target a specific file, and
-`lingbox shell uninstall` to remove it.
+`lingbox shell uninstall` to remove everything cleanly.
 
 If you manage your rc files yourself, completion is also available directly
 (Cobra generates it):

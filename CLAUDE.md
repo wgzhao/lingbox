@@ -231,6 +231,8 @@ internal/
     download_test.go     # Download tests (in-memory RoundTripper)
   shell/
     shell.go             # Shell detection, rc paths, managed block rendering
+    aliases.go           # Subcommand lb* alias table and shell renderers
+    aliases_test.go      # Alias uniqueness, rendering, and install/uninstall tests
     edit.go              # In-place block apply/remove (marker-delimited, dedup)
     install.go           # Install/Uninstall: atomic rc writes, symlink-safe
 ```

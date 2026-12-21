@@ -89,9 +89,15 @@ func RCPath(shell string, env Env) (string, error) {
 	return "", fmt.Errorf("unsupported shell %q", shell)
 }
 
-// Block renders the managed snippet for shell using newline ("\n" or "\r\n")
-// as the line separator.
+// Block renders the managed snippet for shell (including all subcommand
+// aliases) using newline ("\n" or "\r\n") as the line separator.
 func Block(shell, newline string) (string, error) {
+	return BlockWithOptions(shell, newline, true)
+}
+
+// BlockWithOptions renders the managed snippet for shell, optionally including
+// the short aliases for all subcommands.
+func BlockWithOptions(shell, newline string, includeAliases bool) (string, error) {
 	var body string
 	switch shell {
 	case Bash:
@@ -100,8 +106,11 @@ func Block(shell, newline string) (string, error) {
 		// line `lb <Tab>` would fall back to filename completion. The
 		// generated function requests `lb __complete ...`, which bash
 		// expands through the alias.
-		body = "alias lb='lingbox'\n" +
-			"if command -v lingbox >/dev/null 2>&1; then\n" +
+		body = "alias lb='lingbox'\n"
+		if includeAliases {
+			body += RenderAliases(Bash)
+		}
+		body += "if command -v lingbox >/dev/null 2>&1; then\n" +
 			"    source <(lingbox completion bash)\n" +
 			"    complete -o default -F __start_lingbox lb\n" +
 			"fi\n"
@@ -109,16 +118,22 @@ func Block(shell, newline string) (string, error) {
 		// compdef only exists once compinit has run; without this guard a
 		// bare zsh would print "command not found: compdef" on every start.
 		// Aliases need their own compdef entry, same as bash.
-		body = "alias lb='lingbox'\n" +
-			"if command -v lingbox >/dev/null 2>&1 && (( $+functions[compdef] )); then\n" +
+		body = "alias lb='lingbox'\n"
+		if includeAliases {
+			body += RenderAliases(Zsh)
+		}
+		body += "if command -v lingbox >/dev/null 2>&1 && (( $+functions[compdef] )); then\n" +
 			"    source <(lingbox completion zsh)\n" +
 			"    compdef _lingbox lb\n" +
 			"fi\n"
 	case Fish:
 		// `complete -w` makes the alias reuse lingbox's completions;
 		// fish resolves completions by command name, so lb needs its own.
-		body = "alias lb lingbox\n" +
-			"if command -sq lingbox\n" +
+		body = "alias lb lingbox\n"
+		if includeAliases {
+			body += RenderAliases(Fish)
+		}
+		body += "if command -sq lingbox\n" +
 			"    lingbox completion fish | source\n" +
 			"    complete -c lb -w lingbox\n" +
 			"end\n"

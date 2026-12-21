@@ -15,6 +15,8 @@ type Options struct {
 	RC string
 	// DryRun computes the result without touching the file.
 	DryRun bool
+	// NoAliases omits the per-subcommand lb* aliases (keeps lb and completion).
+	NoAliases bool
 	// Env looks up environment variables; nil means os.Getenv.
 	Env func(string) string
 }
@@ -72,7 +74,7 @@ func Install(o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	block, err := Block(shellName, newlineOf(content))
+	block, err := BlockWithOptions(shellName, newlineOf(content), !o.NoAliases)
 	if err != nil {
 		return Result{}, err
 	}
