@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://nfpm.goreleaser.com/schema.json
+name: "lingbox"
+arch: "${GOARCH}"
+platform: "linux"
+version: "${VERSION}"
+version_schema: semver
+section: "utils"
+priority: "optional"
+maintainer: "Steven Zhao <wgzhao@gmail.com>"
+description: "An offline-first developer utility toolset written in pure Go."
+vendor: "wgzhao"
+homepage: "https://github.com/wgzhao/lingbox"
+license: "Apache-2.0"
+contents:
+  - src: "${BIN_PATH}"
+    dst: "/usr/bin/lingbox"
+    expand: true
+    file_info:
+      mode: 0755
+  - src: "LICENSE"
+    dst: "/usr/share/doc/lingbox/LICENSE"
+    file_info:
+      mode: 0644
+  - src: "README.md"
+    dst: "/usr/share/doc/lingbox/README.md"
+    file_info:
+      mode: 0644
+  - src: "README_en.md"
+    dst: "/usr/share/doc/lingbox/README_en.md"
+    file_info:
+      mode: 0644
