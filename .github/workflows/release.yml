@@ -93,6 +93,21 @@ jobs:
         with:
           path: artifacts
 
+      - name: Install nFPM
+        shell: bash
+        run: |
+          set -euo pipefail
+          NFPM_VERSION="v2.49.2"
+          NFPM_ARCHIVE="nfpm_${NFPM_VERSION#v}_Linux_x86_64.tar.gz"
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "${TMPDIR}"' EXIT
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/${NFPM_VERSION}/${NFPM_ARCHIVE}" -o "${TMPDIR}/${NFPM_ARCHIVE}"
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/${NFPM_VERSION}/checksums.txt" -o "${TMPDIR}/checksums.txt"
+          (cd "${TMPDIR}" && sha256sum -c --ignore-missing checksums.txt)
+          tar -C "${TMPDIR}" -xzf "${TMPDIR}/${NFPM_ARCHIVE}" nfpm
+          sudo install -m 0755 "${TMPDIR}/nfpm" /usr/local/bin/nfpm
+          nfpm --version
+
       - name: Generate release notes
         id: release_notes
         run: |
@@ -118,6 +133,7 @@ jobs:
           echo "" >> release_notes.md
           echo "- **Linux (x86-64)**: lingbox-linux-x86-64" >> release_notes.md
           echo "- **Linux (ARM64)**: lingbox-linux-arm64" >> release_notes.md
+          echo "- **Linux packages**: \`sudo apt install ./lingbox_*.deb\` (Debian/Ubuntu) or \`sudo dnf install ./lingbox-*.rpm\` (RHEL/CentOS/Fedora)" >> release_notes.md
           echo "- **Windows (x86-64)**: lingbox-windows-x86-64.exe" >> release_notes.md
           echo "- **macOS (x86-64)**: lingbox-macos-x86-64" >> release_notes.md
           echo "- **macOS (ARM64)**: lingbox-macos-arm64" >> release_notes.md
@@ -127,7 +143,9 @@ jobs:
           cat release_notes.md
 
       - name: Prepare release assets
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p release
           cp artifacts/lingbox-linux-x86-64/lingbox-linux-x86-64 release/
           cp artifacts/lingbox-linux-arm64/lingbox-linux-arm64 release/
@@ -135,6 +153,16 @@ jobs:
           cp artifacts/lingbox-macos-x86-64/lingbox-macos-x86-64 release/
           cp artifacts/lingbox-macos-arm64/lingbox-macos-arm64 release/
           chmod +x release/*
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          GOARCH="amd64" VERSION="${VERSION}" BIN_PATH="release/lingbox-linux-x86-64" \
+            nfpm package --config nfpm.yaml --packager deb --target release/
+          GOARCH="amd64" VERSION="${VERSION}" BIN_PATH="release/lingbox-linux-x86-64" \
+            nfpm package --config nfpm.yaml --packager rpm --target release/
+          GOARCH="arm64" VERSION="${VERSION}" BIN_PATH="release/lingbox-linux-arm64" \
+            nfpm package --config nfpm.yaml --packager deb --target release/
+          GOARCH="arm64" VERSION="${VERSION}" BIN_PATH="release/lingbox-linux-arm64" \
+            nfpm package --config nfpm.yaml --packager rpm --target release/
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
@@ -146,12 +174,30 @@ jobs:
             release/lingbox-windows-x86-64.exe
             release/lingbox-macos-x86-64
             release/lingbox-macos-arm64
+            release/*.deb
+            release/*.rpm
             contrib/alfred/dist/lingbox.alfredworkflow
             contrib/utools/dist/lingbox.upx
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload packages to Gemfury
+        env:
+          FURY_TOKEN: ${{ secrets.FURY_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${FURY_TOKEN}" ]; then
+            echo "FURY_TOKEN not set; skipping Gemfury upload."
+            exit 0
+          fi
+          for pkg in release/*.deb release/*.rpm; do
+            curl --fail-with-body -sS \
+              -F "package=@${pkg}" \
+              "https://${FURY_TOKEN}@push.fury.io/xplore/"
+          done
 
       # Runs after the release uploads so the formula never points at an asset
       # that is not downloadable yet. Needs TAP_TOKEN rather than GITHUB_TOKEN,
