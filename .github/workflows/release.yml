@@ -170,4 +170,4 @@ jobs:
           git -C "$TAP_DIR" remote set-url origin \
             "https://x-access-token:${TAP_TOKEN}@github.com/wgzhao/homebrew-tap.git"
 
-          ./.github/scripts/push-formula.sh "$TAG" release "$TAP_DIR" main
+          ./.github/scripts/push-formula.sh "$TAG" release "$TAP_DIR" master

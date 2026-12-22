@@ -5,7 +5,7 @@
 # Usage: push-formula.sh <tag> <assets-dir> <tap-dir> <branch>
 #
 #   <tap-dir>  an existing clone of the tap whose `origin` can be pushed to.
-#   <branch>   the branch to push to, e.g. main for a release, or a scratch
+#   <branch>   the branch to push to, e.g. master for a release, or a scratch
 #              branch from the dry-run workflow.
 #
 # Exits 0 without committing when the formula is already at <tag>, so a
