@@ -16,10 +16,10 @@ window.LINGBOX_DATA = {
       heroBadge: "单一二进制 · 零外部依赖 · 离线优先",
       heroTitlePre: "把常用开发工具",
       heroTitleAccent: "装进一个终端",
-      heroSubtitle: "lingbox（玲珑盒）是一款面向开发者的 Go CLI 工具集，内置 29 个高频实用子命令与 lb* 短别名，覆盖编解码、网络运维、终端图片/二维码、SSH 剪贴板与中国本土离线数据。",
+      heroSubtitle: "lingbox（玲珑盒）是一款面向开发者与 SRE 的纯 Go CLI 工具集，内置 36 个高频实用子命令与 lb* 短别名，覆盖网络排查与压测、日志与语义 Diff、配置转换、SSH 剪贴板、终端图片/二维码与中国本土离线数据。",
       pillOffline: "离线优先",
       pillBinary: "单文件部署",
-      pillAlias: "29 个 lb* 短别名",
+      pillAlias: "36 个 lb* 短别名",
       pillCross: "macOS / Linux / Windows",
       ctaInstall: "快速安装",
       ctaExplore: "浏览全部命令",
@@ -28,9 +28,9 @@ window.LINGBOX_DATA = {
       termFooterLeft: "提示：点击上方标签切换演示命令",
       highlightsKicker: "Highlights",
       highlightsTitle: "为什么选择 lingbox",
-      highlightsDesc: "不堆砌冗长配置，开箱即用。下面是最能提升日常终端效率的 6 组核心工具。",
+      highlightsDesc: "不堆砌冗长配置，单个静态二进制开箱即用。下面是最能提升开发与运维效率的核心工具。",
       commandsKicker: "Command Explorer",
-      commandsTitle: "29 个子命令与 lb* 短别名",
+      commandsTitle: "36 个子命令与 lb* 短别名",
       commandsDesc: "安装后可直接使用 lb* 短别名（如 lbcp、lbws、lbip），避免与系统命令冲突。支持按分类筛选和实时搜索。",
       searchPlaceholder: "搜索命令、别名或用途…",
       colAlias: "短别名",
@@ -57,7 +57,7 @@ window.LINGBOX_DATA = {
       footerReleases: "Releases",
       footerIssues: "Issues",
       catLabels: {
-        all: "全部 (29)",
+        all: "全部 (36)",
         encoding: "编解码与安全",
         format: "格式与文本",
         network: "网络与运维",
@@ -76,10 +76,10 @@ window.LINGBOX_DATA = {
       heroBadge: "Single Binary · Zero Runtime Deps · Offline-first",
       heroTitlePre: "Everyday dev tools,",
       heroTitleAccent: "one crisp CLI",
-      heroSubtitle: "lingbox is a fast Go CLI toolbox with 29 subcommands and short lb* aliases — covering encoding, JWT/OTP, networking, SSL, temp HTTP upload/QR server, SSH OSC 52 copy, inline images, and Chinese offline data.",
+      heroSubtitle: "lingbox is a fast pure-Go CLI toolbox for developers and SREs with 36 subcommands and short lb* aliases — covering network probing, DNS/DoH, load testing, log & semantic diff tools, SSL, temp HTTP/HTTPS server, SSH OSC 52 copy, inline images, and Chinese offline data.",
       pillOffline: "Offline-first",
       pillBinary: "Single binary",
-      pillAlias: "29 lb* aliases",
+      pillAlias: "36 lb* aliases",
       pillCross: "macOS / Linux / Windows",
       ctaInstall: "Quick Install",
       ctaExplore: "Explore Commands",
@@ -87,10 +87,10 @@ window.LINGBOX_DATA = {
       copied: "Copied",
       termFooterLeft: "Tip: switch tabs above to preview commands",
       highlightsKicker: "Highlights",
-      highlightsTitle: "Standout tools for daily terminal work",
-      highlightsDesc: "Fast, self-contained, and zero boilerplate. Six workflows developers reach for most.",
+      highlightsTitle: "Standout tools for daily terminal & ops work",
+      highlightsDesc: "Fast, self-contained, and zero boilerplate. Core workflows developers and SREs reach for most.",
       commandsKicker: "Command Explorer",
-      commandsTitle: "All 29 subcommands & lb* aliases",
+      commandsTitle: "All 36 subcommands & lb* aliases",
       commandsDesc: "Short lb* aliases avoid shadowing system tools like date, base64, or hash. Filter by category or search live.",
       searchPlaceholder: "Search command, alias, or description…",
       colAlias: "Alias",
@@ -117,7 +117,7 @@ window.LINGBOX_DATA = {
       footerReleases: "Releases",
       footerIssues: "Issues",
       catLabels: {
-        all: "All (29)",
+        all: "All (36)",
         encoding: "Encoding & Security",
         format: "Formats & Text",
         network: "Network & Ops",
@@ -128,6 +128,32 @@ window.LINGBOX_DATA = {
     }
   },
   demos: [
+    {
+      id: "probe",
+      label: "lbprobe",
+      copyCmd: "lbprobe https://example.com",
+      lines: [
+        '<span class="t-prompt">❯</span> <span class="t-cmd">lbprobe https://example.com</span>',
+        '<span class="t-key">Status:</span> <span class="t-ok">200 OK</span> <span class="t-dim">(HTTP/2.0 · TLSv1.3)</span>',
+        '<span class="t-key">DNS Lookup   :</span>   12.40 ms',
+        '<span class="t-key">TCP Connect  :</span>   18.20 ms',
+        '<span class="t-key">TLS Handshake:</span>   24.10 ms',
+        '<span class="t-key">Server TTFB  :</span>   31.50 ms  <span class="t-val">Total: 88.60 ms</span>'
+      ]
+    },
+    {
+      id: "dns",
+      label: "lbdns --compare",
+      copyCmd: "lbdns example.com --compare",
+      lines: [
+        '<span class="t-prompt">❯</span> <span class="t-cmd">lbdns example.com --compare</span>',
+        '<span class="t-key">AliDNS</span>      223.5.5.5:53    <span class="t-ok">NOERROR</span>  14.2ms  93.184.216.34',
+        '<span class="t-key">DNSPod</span>      119.29.29.29:53 <span class="t-ok">NOERROR</span>  16.8ms  93.184.216.34',
+        '<span class="t-key">Cloudflare</span>  1.1.1.1:53      <span class="t-ok">NOERROR</span>  22.1ms  93.184.216.34',
+        '<span class="t-key">Google</span>      8.8.8.8:53      <span class="t-ok">NOERROR</span>  25.4ms  93.184.216.34',
+        '<span class="t-ok">Consensus: consistent across all responding resolvers</span>'
+      ]
+    },
     {
       id: "webserver",
       label: "lbws -u --qr",
@@ -187,30 +213,51 @@ window.LINGBOX_DATA = {
     {
       icon: "📡",
       alias: "lbws",
-      cmd: "lbws -u --qr -p 8080",
-      zh: { title: "临时 HTTP 服务（上传 + 二维码）", desc: "启动带拖拽上传页与 curl POST/PUT 的临时服务，自动优选局域网 IP 并在终端内直接渲染 1:1 高清二维码。" },
-      en: { title: "Temp HTTP Server + Upload & QR", desc: "Drag-and-drop browser uploads plus POST/PUT, smart LAN IP ranking, and crisp inline 1:1 PNG QR codes in terminal." }
+      cmd: "lbws -u --qr 8080",
+      zh: { title: "临时 HTTP/HTTPS 服务（上传 / 抓包 / 二维码）", desc: "支持拖拽与 curl 上传、终端 1:1 局域网二维码、--echo Webhook 抓包、--tls 临时 HTTPS 与 Basic Auth。" },
+      en: { title: "Temp HTTP/HTTPS + Upload, Echo & QR", desc: "Drag-and-drop & curl uploads, inline 1:1 QR codes, --echo webhook inspection, ephemeral --tls HTTPS, and Basic Auth." }
+    },
+    {
+      icon: "🔎",
+      alias: "lbprobe",
+      cmd: "lbprobe https://example.com",
+      zh: { title: "零依赖网络排查与压测", desc: "集合 TCP 拨测、多端口扫描、HTTP 耗时拆解（lbprobe）、纯 Go DNS/DoH 多上游对比（lbdns）与并发压测（lbbench）。" },
+      en: { title: "Zero-Dep Network Probing & Bench", desc: "TCP ping, port scan, HTTP timing (lbprobe), pure-Go DNS/DoH compare (lbdns), listening ports (lbports), and load testing (lbbench)." }
+    },
+    {
+      icon: "📊",
+      alias: "lblog",
+      cmd: "tail -f app.log | lblog --level warn",
+      zh: { title: "结构化日志与配置语义 Diff", desc: "实时着色过滤 JSON/logfmt 日志并统计错误分布（lblog），跨格式语义对比配置文件（lbsdiff），增强版模板渲染（lbenv）。" },
+      en: { title: "Log Viewer, Semantic Diff & Env Tools", desc: "Colorize & summarize JSON/logfmt logs (lblog), semantic config diff across formats (lbsdiff), and enhanced envsubst (lbenv)." }
+    },
+    {
+      icon: "🔒",
+      alias: "lbssl",
+      cmd: "lbssl check -f domains.txt",
+      zh: { title: "SSL 批量巡检、私钥匹配与 TLS 扫描", desc: "并发批量巡检域名证书到期（支持 CI 告警退出码）、校验证书与私钥匹配、PEM/DER 互转及 TLS 加密套件评级。" },
+      en: { title: "SSL Batch Check, Match & TLS Scan", desc: "Concurrent cert expiry checks for CI/cron, cert/key matching, PEM/DER conversion, and full TLS cipher suite scanning." }
     },
     {
       icon: "🖼️",
       alias: "lbimg",
       cmd: "lbimg preview.png",
-      zh: { title: "终端内联图片预览", desc: "支持 iTerm2、Kitty 图形协议，并在普通终端自动回退到 half-block 或 ASCII 字符画显示。" },
-      en: { title: "Inline Terminal Images", desc: "Renders sharp images using iTerm2 or Kitty graphics protocols, with half-block and ASCII fallbacks." }
+      zh: { title: "终端内联图片预览", desc: "支持 iTerm2、Kitty 图形协议，并在普通终端自动回退到 half-block 或 ASCII 字符画显示，支持多图交互浏览。" },
+      en: { title: "Inline Terminal Images", desc: "Renders sharp images using iTerm2 or Kitty graphics protocols, with half-block and ASCII fallbacks plus multi-image browsing." }
     },
     {
       icon: "🌐",
       alias: "lbip",
       cmd: "lbip 114.114.114.114",
-      zh: { title: "离线 IP 归属地与运营商", desc: "基于纯真 IP 库（qqwry.ipdb）查询 IPv4/IPv6 归属地，首次使用自动下载并本地缓存，后续秒级离线查询。" },
-      en: { title: "Offline IP Geolocation", desc: "IPv4/IPv6 lookup powered by qqwry.ipdb. Auto-downloads on first use and caches locally for fast offline queries." }
+      zh: { title: "离线 IP 归属地与 IPv4/IPv6 CIDR", desc: "基于纯真库（qqwry.ipdb）离线查询 IPv4/IPv6 归属地；搭配 lbipc 计算子网、拆分前缀与检测 CIDR 重叠。" },
+      en: { title: "Offline IP Geo & IPv4/IPv6 CIDR", desc: "Offline IPv4/IPv6 geolocation via qqwry.ipdb, paired with lbipc for subnetting, prefix splits, and CIDR overlap checks." }
     },
     {
-      icon: "🔒",
-      alias: "lbssl",
-      cmd: "lbssl example.com",
-      zh: { title: "SSL 证书查看与 TLS 扫描", desc: "解析本地/远程 X.509 证书详情，扫描主机支持的 TLS 协议版本、加密套件安全评级与信任链状态。" },
-      en: { title: "SSL Inspection & TLS Scan", desc: "Inspect X.509 certificates and scan remote TLS protocols, cipher suite ratings, and certificate trust status." }
+      icon: "🔄",
+      alias: "lbconv",
+      cmd: "lbconv -i config.toml -t json",
+      zh: { title: "七格式互转与轻量 JSON 提取", desc: "纯 Go 支持 JSON/YAML/TOML/INI/.env/CSV/Markdown 互转；lbjson get 提供无 jq 环境下的轻量路径提取。" },
+      en: { title: "7-Format Converter & JSON Path Get", desc: "Convert between JSON, YAML, TOML, INI, .env, CSV, and Markdown; extract JSON fields without jq via lbjson get." }
     },
     {
       icon: "🏮",
@@ -222,33 +269,40 @@ window.LINGBOX_DATA = {
   ],
   commands: [
     { alias: "lbbase", cmd: "base", cat: "generator", ex: "lbbase 255 --from 10 --to 16", zh: "二进制/八进制/十进制/十六进制转换", en: "Number base conversion (bin/oct/dec/hex)" },
-    { alias: "lbb64", cmd: "base64", cat: "encoding", ex: "lbb64 encode 'hello'", zh: "Base64 编码与解码（支持 URL-safe）", en: "Base64 encode/decode (URL-safe supported)" },
-    { alias: "lbbc", cmd: "bcrypt", cat: "encoding", ex: "lbbc hash 'secret'", zh: "BCrypt 密码哈希生成与校验", en: "Generate and verify bcrypt password hashes" },
-    { alias: "lbbmi", cmd: "bmi", cat: "generator", ex: "lbbmi --height 175 --weight 70", zh: "身体质量指数（BMI）计算", en: "Calculate Body Mass Index" },
-    { alias: "lbcn", cmd: "cnnum", cat: "china", ex: "lbcn 1234.56 --upper", zh: "阿拉伯数字与中文数字/人民币大写互转", en: "Arabic ↔ Chinese numerals & RMB uppercase" },
+    { alias: "lbb64", cmd: "base64", cat: "encoding", ex: "lbb64 -e 'hello'", zh: "Base64 编码与解码（支持 URL-safe）", en: "Base64 encode/decode (URL-safe supported)" },
+    { alias: "lbbc", cmd: "bcrypt", cat: "encoding", ex: "lbbc -g 'secret'", zh: "BCrypt 密码哈希生成与校验", en: "Generate and verify bcrypt password hashes" },
+    { alias: "lbbmi", cmd: "bmi", cat: "generator", ex: "lbbmi 175 70", zh: "身体质量指数（BMI）计算", en: "Calculate Body Mass Index" },
+    { alias: "lbcn", cmd: "cnnum", cat: "china", ex: "lbcn 1234.56 -u", zh: "阿拉伯数字与中文数字/人民币大写互转", en: "Arabic ↔ Chinese numerals & RMB uppercase" },
     { alias: "lbcol", cmd: "color", cat: "format", ex: "lbcol '#22d3ee'", zh: "Hex、RGB、HSL 与颜色名互转", en: "Convert between Hex, RGB, HSL, and names" },
-    { alias: "lbconv", cmd: "convert", cat: "format", ex: "lbconv -i data.json -t yaml", zh: "JSON / YAML / CSV / Markdown 四格式互转", en: "Convert between JSON, YAML, CSV, Markdown" },
+    { alias: "lbconv", cmd: "convert", cat: "format", ex: "lbconv -i config.toml -t yaml", zh: "JSON/YAML/TOML/INI/.env/CSV/Markdown 互转", en: "Convert JSON, YAML, TOML, INI, .env, CSV, Markdown" },
     { alias: "lbcp", cmd: "copy", cat: "terminal", ex: "echo hi | lbcp", zh: "跨平台剪贴板复制（支持 SSH OSC 52）", en: "Copy to clipboard (native + SSH OSC 52)" },
-    { alias: "lbcron", cmd: "cron", cat: "network", ex: "lbcron '0 9 * * 1-5'", zh: "解释 Cron 表达式并列出后续运行时间", en: "Explain cron schedule and next run times" },
+    { alias: "lbcron", cmd: "cron", cat: "network", ex: "lbcron overlap '*/15 * * * *' '*/20 * * * *'", zh: "Cron/Quartz 表达式解释与多任务冲突检查", en: "Cron/Quartz explainer, next runs & overlap check" },
     { alias: "lbdate", cmd: "date", cat: "china", ex: "lbdate lunar 2025-01-29", zh: "日期加减/差值、时间戳与农历/节气转换", en: "Date math, timestamps, and lunar calendar" },
     { alias: "lbdbf", cmd: "dbf", cat: "format", ex: "lbdbf info table.dbf", zh: "读取 dBase/FoxPro 表（支持 GBK/备注）", en: "Read dBase/FoxPro DBF tables & memos" },
+    { alias: "lbdns", cmd: "dns", cat: "network", ex: "lbdns example.com --compare", zh: "纯 Go DNS/DoH 查询与多公共 DNS 并行对比", en: "Pure-Go DNS/DoH lookup & multi-resolver compare" },
+    { alias: "lbenv", cmd: "envtmpl", cat: "format", ex: "lbenv render app.tmpl.yaml -e .env", zh: "模板变量渲染（增强 envsubst）、.env 对比与脱敏查看", en: "Template expansion, .env diff & secret-masked show" },
     { alias: "lbhash", cmd: "hash", cat: "encoding", ex: "lbhash -a sha256 file.bin", zh: "MD5、SHA-1/2、SM3、CRC32 与 HMAC 摘要", en: "MD5, SHA-1/2, SM3, CRC32 & HMAC digests" },
+    { alias: "lbbench", cmd: "httpbench", cat: "network", ex: "lbbench https://example.com -n 200 -c 20", zh: "轻量并发 HTTP/HTTPS 压测（QPS/P99/直方图）", en: "Lightweight HTTP/HTTPS load tester (QPS & histogram)" },
     { alias: "lbid", cmd: "idcard", cat: "china", ex: "lbid generate", zh: "15/18 位身份证号校验与测试号生成", en: "Validate or generate Chinese ID card numbers" },
     { alias: "lbimg", cmd: "imgcat", cat: "terminal", ex: "lbimg logo.png", zh: "终端内联图片显示（iTerm2/Kitty/ASCII）", en: "Display images inline in terminal" },
-    { alias: "lbipc", cmd: "ipcalc", cat: "network", ex: "lbipc 10.0.0.0/24", zh: "IPv4 子网计算、超网合并与子网拆分", en: "IPv4 subnet calculator & CIDR utilities" },
+    { alias: "lbipc", cmd: "ipcalc", cat: "network", ex: "lbipc --overlap 10.0.0.0/16 10.0.1.0/24", zh: "IPv4/IPv6 子网计算、前缀拆分与 CIDR 包含/重叠检测", en: "IPv4/IPv6 subnetting, prefix split & CIDR overlap" },
     { alias: "lbip", cmd: "ipgeo", cat: "network", ex: "lbip 8.8.8.8", zh: "纯真 IP 库 IPv4/IPv6 离线归属地查询", en: "Offline IP geolocation (qqwry.ipdb)" },
-    { alias: "lbjson", cmd: "json", cat: "format", ex: "lbjson format data.json", zh: "JSON 格式化缩进与语法校验", en: "Format and validate JSON syntax" },
-    { alias: "lbjwt", cmd: "jwt", cat: "encoding", ex: "lbjwt decode <token>", zh: "JWT 解码、声明检查与 HS/RS/PS/ES 验签", en: "Decode JWT claims & verify signatures" },
+    { alias: "lbjson", cmd: "json", cat: "format", ex: "lbjson get '.items[].name' data.json", zh: "JSON 格式化、语法校验与轻量路径提取", en: "Format, validate, and extract JSON paths" },
+    { alias: "lbjwt", cmd: "jwt", cat: "encoding", ex: "lbjwt <token>", zh: "JWT 解码、声明检查与 HS/RS/PS/ES 验签", en: "Decode JWT claims & verify signatures" },
+    { alias: "lblog", cmd: "logview", cat: "format", ex: "tail -f app.log | lblog --level warn", zh: "JSON/logfmt 日志实时着色、字段过滤与统计", en: "Colorize, filter, and summarize JSON/logfmt logs" },
     { alias: "lbotp", cmd: "otp", cat: "encoding", ex: "lbotp <base32-secret>", zh: "TOTP / HOTP 一次性动态密码生成", en: "Generate TOTP/HOTP one-time passwords" },
     { alias: "lbpwd", cmd: "password", cat: "generator", ex: "lbpwd -l 20", zh: "可定制字符集的安全随机密码生成", en: "Generate secure random passwords" },
     { alias: "lbplate", cmd: "plate", cat: "china", ex: "lbplate 粤A", zh: "中国车牌前缀归属地查询", en: "Look up Chinese license plate regions" },
+    { alias: "lbports", cmd: "ports", cat: "network", ex: "lbports 8080", zh: "跨平台查看本机监听端口与占用进程", en: "List local listening TCP/UDP ports & processes" },
+    { alias: "lbprobe", cmd: "probe", cat: "network", ex: "lbprobe https://example.com", zh: "TCP 拨测、多端口扫描与 HTTP 建连耗时拆解", en: "TCP ping, multi-port scan & HTTP timing breakdown" },
     { alias: "lbqr", cmd: "qrcode", cat: "terminal", ex: "lbqr 'hello' -o qr.png", zh: "生成 PNG / JPG / GIF 二维码图片", en: "Generate QR code images (PNG/JPG/GIF)" },
     { alias: "lbqrd", cmd: "qrdecode", cat: "terminal", ex: "lbqrd qr.png", zh: "从二维码图片中解码提取文本", en: "Decode text from QR code images" },
-    { alias: "lbssl", cmd: "ssl", cat: "network", ex: "lbssl example.com", zh: "X.509 证书解析与 TLS 主机安全扫描", en: "Inspect X.509 certs & scan TLS hosts" },
-    { alias: "lbtxt", cmd: "text", cat: "format", ex: "lbtxt case camel 'hello_world'", zh: "命名风格转换、转义、全半角与文本统计", en: "Case convert, escapes, width & text stats" },
-    { alias: "lbuni", cmd: "unicode", cat: "encoding", ex: "lbuni encode '玲珑盒'", zh: "文本与 \\uXXXX Unicode 转义互转", en: "Encode/decode \\uXXXX Unicode escapes" },
-    { alias: "lburl", cmd: "url", cat: "encoding", ex: "lburl encode 'a=1&b=2'", zh: "URL 字符串编码与解码", en: "Encode and decode URL strings" },
-    { alias: "lbuuid", cmd: "uuid", cat: "generator", ex: "lbuuid -v 7 -n 5", zh: "批量生成 UUID（支持 v1 / v4 / v7）", en: "Bulk generate UUIDs (v1, v4, v7)" },
-    { alias: "lbws", cmd: "webserver", cat: "network", ex: "lbws -u --qr", zh: "临时 HTTP 服务（支持上传、覆盖与二维码）", en: "Temp HTTP server with upload & QR code" }
+    { alias: "lbsdiff", cmd: "sdiff", cat: "format", ex: "lbsdiff prod.yaml staging.yaml", zh: "JSON/YAML/TOML/INI/.env 语义配置对比", en: "Semantic diff for JSON/YAML/TOML/INI/.env" },
+    { alias: "lbssl", cmd: "ssl", cat: "network", ex: "lbssl check -f domains.txt", zh: "X.509 证书查看、批量到期巡检、私钥匹配与 TLS 扫描", en: "Cert inspect, batch expiry check, key match & TLS scan" },
+    { alias: "lbtxt", cmd: "text", cat: "format", ex: "lbtxt snake 'Hello World'", zh: "命名风格转换、转义、全半角与文本统计", en: "Case convert, escapes, width & text stats" },
+    { alias: "lbuni", cmd: "unicode", cat: "encoding", ex: "lbuni -e '玲珑盒'", zh: "文本与 \\uXXXX Unicode 转义互转", en: "Encode/decode \\uXXXX Unicode escapes" },
+    { alias: "lburl", cmd: "url", cat: "encoding", ex: "lburl -e 'a=1&b=2'", zh: "URL 字符串编码与解码", en: "Encode and decode URL strings" },
+    { alias: "lbuuid", cmd: "uuid", cat: "generator", ex: "lbuuid -t v7 -n 5", zh: "批量生成 UUID（支持 v1 / v4 / v7）", en: "Bulk generate UUIDs (v1, v4, v7)" },
+    { alias: "lbws", cmd: "webserver", cat: "network", ex: "lbws -u --tls --qr", zh: "临时 HTTP/HTTPS 服务（上传、Webhook 抓包、认证与二维码）", en: "Temp HTTP/HTTPS server (upload, echo, auth & QR)" }
   ]
 };

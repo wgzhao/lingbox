@@ -47,11 +47,11 @@ Tab 补全（设置 `LINGBOX_NO_SHELL_SETUP=1` 可跳过）。
 
 ## 功能特性
 
+- **网络排查与运维**：TCP 拨测与 HTTP 耗时拆解（`probe`）、纯 Go DNS/DoH 与多上游对比（`dns`）、轻量 HTTP 压测（`httpbench`）、本机监听端口查看（`ports`）、SSL 证书批量巡检与 TLS 扫描（`ssl`）、IPv4/IPv6 子网与 CIDR 冲突检测（`ipcalc`）、离线 IP 归属地（`ipgeo`）、临时 HTTP/HTTPS 服务与 Webhook 抓包（`webserver`）、Cron 解释与冲突检查（`cron`）
+- **日志、配置与文本**：JSON/logfmt 日志实时着色与统计（`logview`）、JSON/YAML/TOML/INI/`.env` 语义 Diff（`sdiff`）、模板变量渲染与脱敏 `.env` 工具（`envtmpl`）、七格式互转（`convert`）、JSON 格式化校验与路径提取（`json`）、文本变换与 DBF 读取
+- **终端与跨 SSH 效率**：跨平台与 SSH OSC 52 剪贴板复制（`copy`）、终端内联图片显示（`imgcat`）、二维码生成与解码（`qrcode`/`qrdecode`）
 - **编解码与安全**：URL、Base64、Unicode、Hash/HMAC（含 SM3）、JWT 验签、TOTP/HOTP、BCrypt
-- **格式与文本**：JSON/YAML/TOML/INI/`.env`/CSV/Markdown 互转、JSON 格式化校验与路径提取、结构化语义对比（`sdiff`）、JSON/logfmt 日志高亮统计（`logview`）、模板渲染与 `.env` 工具（`envtmpl`）、命名/转义/全半角转换、DBF 读取
-- **网络与运维**：TCP/HTTP 拨测（`probe`）、纯 Go DNS/DoH 与多上游对比（`dns`）、轻量 HTTP 压测（`httpbench`）、本机监听端口查看（`ports`）、IPv4/IPv6 子网与 CIDR 工具、IP 归属地、SSL 证书巡检与 TLS 扫描、临时 Web 服务器（含上传/HTTPS/Webhook 抓包）、Cron（含 Quartz 与冲突检查）
-- **终端与图片**：跨平台与 SSH OSC 52 剪贴板复制、终端图片显示（iTerm2/Kitty）、二维码生成与解码
-- **中国本土数据**：农历/节气/干支、身份证校验与生成、车牌归属地、中文数字与人民币大写
+- **中国本土离线数据**：农历/节气/干支、身份证校验与生成、车牌归属地、中文数字与人民币大写
 - **生成与日常计算**：安全密码、UUID（v1/v4/v7）、日期与时间戳、进制转换、颜色转换、BMI
 
 全部 36 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
@@ -104,7 +104,7 @@ Markdown 转换、图片预览；`ssl` 和 `ipgeo` 在后台运行并自动刷�
 
 ## 精选工具
 
-完整参数与全部 29 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
+完整参数与全部 36 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
 
 ### 跨 SSH 剪贴板复制 (`copy` / `lbcp`)
 
@@ -116,39 +116,50 @@ lbcp ~/.ssh/id_ed25519.pub
 pwd | lbcp -t
 ```
 
-### 临时文件收发服务 (`webserver` / `lbws`)
+### 零依赖网络排查 (`probe` / `dns` / `httpbench` / `ports`)
 
-默认与 `python3 -m http.server` 一致；加 `-u/--upload` 开启浏览器拖拽、`curl -F` 表单与 `curl -T` 流式上传，加 `--qr` 在终端输出严格 1:1 的二维码并自动优先选择物理局域网 IP：
+精简容器或跳板机里没有 `nc`、`dig`、`curl`、`hey`、`ss` 时直接开箱排查：
+
+```bash
+lbprobe https://example.com              # HTTP/HTTPS 建连耗时拆解 (DNS/TCP/TLS/TTFB)
+lbprobe example.com -p 22,80,443,6379    # 多端口并发扫描
+lbdns example.com --compare              # 阿里/腾讯/114/CF/Google 多上游并行对比
+lbbench https://example.com -n 200 -c 20 # 轻量压测 (QPS + P95/P99 + 直方图)
+lbports 8080                             # 跨平台反查 8080 端口占用进程
+```
+
+### 日志高亮统计与语义配置 Diff (`logview` / `sdiff` / `envtmpl`)
+
+```bash
+kubectl logs -f deploy/api | lblog --level warn   # JSON/logfmt 日志实时着色过滤
+lblog app.log --stats                             # 级别、HTTP 状态码与 Top 错误汇总
+lbsdiff prod.yaml staging.yaml                    # 忽略键序/注释的语义 Diff（支持跨格式）
+lbenv render config.tmpl.yaml -e .env --strict    # 增强版 envsubst（默认值 + 必填校验）
+```
+
+### 临时文件收发与 Webhook 抓包 (`webserver` / `lbws`)
+
+默认与 `python3 -m http.server` 一致；加 `-u/--upload` 开启拖拽与 `curl -F/-T` 上传，加 `--qr` 输出 1:1 局域网二维码，加 `--echo` 秒变本地 Webhook 抓包服务，支持 `--tls` 自签名 HTTPS 与 `--auth` 认证：
 
 ```bash
 lbws -u --qr
-curl -T report.tar.gz http://127.0.0.1:8000/
+lbws --echo --echo-status 200 9000
+lbws --tls --auth admin:secret 8443
 ```
 
-### 终端图片显示 (`imgcat` / `lbimg`)
-
-默认使用 OSC 1337 无损显示，支持 Kitty 原生、`halfblock` 真彩色和 `ascii` 灰度字符画降级，多图自动进入交互浏览模式：
+### SSL 证书巡检与 TLS 扫描 (`ssl` / `lbssl`)
 
 ```bash
-lbimg photo.jpg
-lbimg photo.jpg -r halfblock -w 60
-cat photo.png | lbimg
+lbssl check -f domains.txt --warn-days 30   # 批量域名证书到期巡检（告警退出码 1）
+lbssl match server.crt server.key           # 校验证书与私钥是否匹配
+lbssl host www.baidu.com                    # 扫描 TLS 协议与加密套件评级
 ```
 
-### 离线 IP 归属地查询 (`ipgeo` / `lbip`)
-
-纯 Go 解析 `qqwry.ipdb`，同时支持 IPv4 与 IPv6（首次使用自动下载，优先国内镜像）：
+### 终端图片显示与离线 IP 归属地 (`imgcat` / `ipgeo`)
 
 ```bash
-lbip 8.8.8.8
-lbip 2400:3200::1
-```
-
-### SSL 证书查看与 TLS 扫描 (`ssl` / `lbssl`)
-
-```bash
-lbssl cert server.crt
-lbssl host www.baidu.com
+lbimg photo.jpg                  # OSC 1337 / Kitty 无损显示，支持 halfblock / ascii 降级
+lbip 8.8.8.8 2400:3200::1        # 纯 Go 解析 qqwry.ipdb，IPv4/IPv6 离线查询
 ```
 
 ### 中文离线数据工具 (`idcard` / `date lunar` / `cnnum` / `plate`)
@@ -162,7 +173,7 @@ lbplate 湘A
 
 ## Shell 集成
 
-`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 29 个功能子命令
+`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 36 个功能子命令
 添加带 `lb` 前缀的短别名（如 `lbcp`、`lbws`、`lbip`、`lbqr`），并在你登录
 shell 的启动文件中加载 Tab 补全（`~/.bashrc`、`~/.zshrc` 或
 `~/.config/fish/config.fish`）。`install.sh` 脚本安装会自动执行；使用
