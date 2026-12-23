@@ -746,3 +746,78 @@ GBK。带加密标记的表拒绝读取。Microsoft Access（.mdb/.accdb）是�
 # 指定自定义 .ipdb 数据库文件
 ./lingbox ipgeo --db /path/to/qqwry.ipdb 8.8.8.8
 ```
+
+## 网络连通性探测 (probe / tcping)
+
+无需 `nc`/`telnet`/`curl`，集 TCP 端口拨测、多端口扫描与 HTTP/HTTPS
+链路耗时拆解（类 `httpstat`）于一体，支持 `--json`。
+
+```bash
+# TCP 端口拨测（默认 4 次，输出 min/avg/p95/max 延迟与丢包率）
+./lingbox probe example.com:443 -c 5 -i 500ms
+
+# 多端口批量扫描（支持逗号列表与连续区间）
+./lingbox probe example.com -p 22,80,443,3306,6379,8000-8005
+
+# HTTP/HTTPS 建连耗时拆解（DNS / TCP / TLS / TTFB / Transfer / Total）
+./lingbox probe https://example.com
+./lingbox probe https://api.example.com/health -H "Authorization: Bearer tok" -k --json
+```
+
+## DNS 查询与多上游对比 (dns / dig)
+
+纯 Go RFC 1035 DNS 客户端（无需安装 `dig`/`nslookup`），支持 UDP/TCP 与
+DNS-over-HTTPS（DoH），覆盖 A/AAAA/CNAME/MX/TXT/NS/SOA/PTR/SRV/CAA
+记录，并支持多公共 DNS 并行比对以快速发现解析传播延迟或劫持差异。
+
+```bash
+# 基本查询（支持 dig 风格的 @server 与记录类型位置参数）
+./lingbox dns example.com
+./lingbox dns example.com AAAA
+./lingbox dns @8.8.8.8 example.com MX
+
+# 反向解析（自动转换 IPv4/IPv6 为 in-addr.arpa / ip6.arpa）
+./lingbox dns -t PTR 8.8.8.8
+
+# 通过 DoH 查询（内置预设：ali / cloudflare / google / quad9，或自定义 https:// URL）
+./lingbox dns example.com --doh cloudflare
+
+# 多公共 DNS 并行对比（阿里 / 腾讯 DNSPod / 114 / Cloudflare / Google）
+./lingbox dns example.com --compare
+./lingbox dns example.com AAAA --compare --json
+```
+
+## 轻量 HTTP 压测 (httpbench / bench)
+
+纯 Go 并发 HTTP/HTTPS 压测工具，输出 QPS、状态码分布、P50/P90/P95/P99
+延迟与 ASCII 延迟直方图，支持按请求总数（`-n`）或持续时间（`-z`）压测。
+
+```bash
+# 20 并发发送 200 次请求
+./lingbox httpbench https://example.com -n 200 -c 20
+
+# 按持续时间压测 10 秒
+./lingbox httpbench http://127.0.0.1:8080/health -z 10s -c 16
+
+# POST JSON 并跳过证书校验，输出 JSON 报告
+./lingbox httpbench https://api.example.com/v1/echo -X POST \
+  -H "Content-Type: application/json" -d '{"ok":true}' -k -n 50 --json
+```
+
+## 本机监听端口查看 (ports)
+
+跨平台统一查看本机正在监听的 TCP/UDP 端口、绑定地址、PID 与进程名。
+Linux 下直接读取 `/proc/net/*`（容器内无需 `ss`/`netstat`/`lsof`），
+macOS 使用系统自带 `lsof`，Windows 使用 `netstat`/`tasklist`。
+
+```bash
+# 列出全部监听端口
+./lingbox ports
+
+# 反查指定端口被哪个进程占用
+./lingbox ports 8080
+
+# 按进程名过滤或仅看 TCP/UDP
+./lingbox ports -p nginx
+./lingbox ports --tcp --json
+```

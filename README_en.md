@@ -246,7 +246,9 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `cron` | `lbcron` | Cron explainer and next runs | `lbcron '*/5 * * * *'` |
 | `date` | `lbdate` | Date, timestamp & lunar calendar | `lbdate lunar 2025-01-29` |
 | `dbf` | `lbdbf` | dBase/FoxPro table reader | `lbdbf view 客户.dbf` |
+| `dns` | `lbdns` | Pure-Go DNS/DoH lookup & resolver compare | `lbdns example.com --compare` |
 | `hash` | `lbhash` | Hash/HMAC (md5, sha*, sm3, crc32) | `lbhash -a sha256 abc` |
+| `httpbench` | `lbbench` | Lightweight concurrent HTTP/HTTPS load tester | `lbbench https://example.com -n 100 -c 10` |
 | `idcard` | `lbid` | Chinese ID card validation & generation | `lbid validate 11010519491231002X` |
 | `imgcat` | `lbimg` | Terminal image display | `lbimg photo.jpg` |
 | `ipcalc` | `lbipc` | IPv4 subnet calculator | `lbipc 192.168.0.1/24` |
@@ -256,6 +258,8 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `otp` | `lbotp` | TOTP/HOTP generation | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | Password generator | `lbpwd -l 24 -c 5` |
 | `plate` | `lbplate` | License plate lookup | `lbplate 湘` |
+| `ports` | `lbports` | Local listening ports & owning processes | `lbports 8080` |
+| `probe` | `lbprobe` | TCP ping, port scan & HTTP timing breakdown | `lbprobe https://example.com` |
 | `qrcode` | `lbqr` | QR code generation | `lbqr 'text' -o qr.png` |
 | `qrdecode` | `lbqrd` | QR code decoding | `lbqrd qr.png` |
 | `ssl` | `lbssl` | SSL certificate inspection & TLS scan | `lbssl host www.baidu.com` |
