@@ -16,8 +16,10 @@ var portsCmd = &cobra.Command{
 	Long: `Show local listening TCP and UDP ports together with their bound address,
 PID, and process name in a consistent cross-platform format.
 
-Uses /proc/net directly on Linux (no ss/netstat/lsof needed in containers),
-lsof on macOS, and netstat on Windows.`,
+Uses /proc/net directly on Linux (no ss/netstat/lsof needed in containers;
+note that non-root users cannot inspect other users' /proc/<pid>/fd, so PID
+and process name may appear as "-" for those sockets), lsof on macOS, and
+netstat on Windows.`,
 	Example: `  lingbox ports                  # list all listening ports
   lingbox ports 8080             # check what is listening on port 8080
   lingbox ports -p nginx         # filter by process name
@@ -34,7 +36,6 @@ lsof on macOS, and netstat on Windows.`,
 			p, err := strconv.Atoi(args[0])
 			if err != nil || p < 1 || p > 65535 {
 				reportPortsError(cmd, asJSON, fmt.Errorf("invalid port %q (expected 1-65535)", args[0]))
-				os.Exit(1)
 				return
 			}
 			portNum = p
@@ -48,7 +49,6 @@ lsof on macOS, and netstat on Windows.`,
 		})
 		if err != nil {
 			reportPortsError(cmd, asJSON, err)
-			os.Exit(1)
 			return
 		}
 
@@ -89,6 +89,7 @@ func reportPortsError(cmd *cobra.Command, asJSON bool, err error) {
 		return
 	}
 	fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+	os.Exit(1)
 }
 
 func init() {

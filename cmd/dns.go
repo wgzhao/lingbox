@@ -38,35 +38,59 @@ split-horizon / hijacking differences.`,
 		timeout, _ := cmd.Flags().GetDuration("timeout")
 		asJSON, _ := cmd.Flags().GetBool("json")
 
-		// Parse positional args allowing dig-style @server and optional type.
+		if timeout <= 0 {
+			reportDNSError(cmd, asJSON, fmt.Errorf("--timeout must be positive"))
+			return
+		}
+
+		// Parse positional args strictly, allowing at most one @server and optional type.
 		var rest []string
 		for _, a := range args {
-			if strings.HasPrefix(a, "@") && serverFlag == "" {
-				serverFlag = strings.TrimPrefix(a, "@")
+			if strings.HasPrefix(a, "@") {
+				if serverFlag != "" {
+					reportDNSError(cmd, asJSON, fmt.Errorf("DNS server specified more than once (%q)", a))
+					return
+				}
+				srv := strings.TrimPrefix(a, "@")
+				if srv == "" {
+					reportDNSError(cmd, asJSON, fmt.Errorf("empty DNS server in %q", a))
+					return
+				}
+				serverFlag = srv
 				continue
 			}
 			rest = append(rest, a)
 		}
 		if len(rest) == 0 {
 			reportDNSError(cmd, asJSON, fmt.Errorf("domain or IP argument is required"))
-			os.Exit(1)
+			return
+		}
+		if len(rest) > 2 {
+			reportDNSError(cmd, asJSON, fmt.Errorf("too many positional arguments: expected <domain> [type]"))
 			return
 		}
 		domain := rest[0]
-		if len(rest) >= 2 && typeFlag == "" {
+		if len(rest) == 2 {
+			if typeFlag != "" {
+				reportDNSError(cmd, asJSON, fmt.Errorf("record type specified both via -t (%q) and positional arg (%q)", typeFlag, rest[1]))
+				return
+			}
 			typeFlag = rest[1]
 		}
 		qtype, err := dnsx.ParseRecordType(typeFlag)
 		if err != nil {
 			reportDNSError(cmd, asJSON, err)
-			os.Exit(1)
 			return
 		}
 
 		ctx := context.Background()
 
 		if compare {
-			results, consistent := dnsx.Compare(ctx, domain, qtype, nil, timeout)
+			if serverFlag != "" || dohFlag != "" || useTCP {
+				reportDNSError(cmd, asJSON, fmt.Errorf("--compare cannot be combined with --server/@server, --doh, or --tcp"))
+				return
+			}
+			results, consensus := dnsx.Compare(ctx, domain, qtype, nil, timeout)
 			var b strings.Builder
 			fmt.Fprintf(&b, "Query: %s (%s)\n\n", domain, dnsx.RecordTypeName(qtype))
 			fmt.Fprintf(&b, "%-12s %-18s %-10s %-9s %s\n", "RESOLVER", "SERVER", "STATUS", "RTT", "ANSWERS")
@@ -84,32 +108,42 @@ split-horizon / hijacking differences.`,
 				fmt.Fprintf(&b, "%-12s %-18s %-10s %6.1fms  %s\n",
 					r.Resolver, r.Server, r.Rcode, r.RTTMs, ans)
 			}
-			if consistent {
+			switch consensus {
+			case dnsx.ConsensusConsistent:
 				b.WriteString("\nConsensus: consistent across all responding resolvers")
-			} else {
+			case dnsx.ConsensusDiffers:
 				b.WriteString("\nConsensus: DIFFERS across resolvers")
+			default:
+				b.WriteString("\nConsensus: insufficient responses (need at least 2 successful resolvers)")
 			}
 			text := b.String()
 			if asJSON {
 				extra := struct {
 					Domain     string              `json:"domain"`
 					Type       string              `json:"type"`
+					Consensus  string              `json:"consensus"`
 					Consistent bool                `json:"consistent"`
 					Results    []*dnsx.QueryResult `json:"results"`
-				}{domain, dnsx.RecordTypeName(qtype), consistent, results}
+				}{domain, dnsx.RecordTypeName(qtype), consensus, consensus == dnsx.ConsensusConsistent, results}
 				_ = writeResult(cmd.OutOrStdout(), "dns", text, text, extra)
 				return
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), text)
+			if consensus == dnsx.ConsensusInsufficient {
+				os.Exit(1)
+			}
 			return
 		}
 
 		var dohURL string
 		if dohFlag != "" {
+			if serverFlag != "" || useTCP {
+				reportDNSError(cmd, asJSON, fmt.Errorf("--doh cannot be combined with --server/@server or --tcp"))
+				return
+			}
 			dohURL, err = dnsx.ResolveDoHURL(dohFlag)
 			if err != nil {
 				reportDNSError(cmd, asJSON, err)
-				os.Exit(1)
 				return
 			}
 		}
@@ -124,7 +158,6 @@ split-horizon / hijacking differences.`,
 		})
 		if res.Error != "" {
 			reportDNSError(cmd, asJSON, fmt.Errorf("%s", res.Error))
-			os.Exit(1)
 			return
 		}
 
@@ -154,6 +187,7 @@ func reportDNSError(cmd *cobra.Command, asJSON bool, err error) {
 		return
 	}
 	fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+	os.Exit(1)
 }
 
 func init() {

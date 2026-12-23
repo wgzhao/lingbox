@@ -23,7 +23,7 @@ import (
 type Options struct {
 	URL              string
 	Method           string
-	Headers          map[string]string
+	Headers          http.Header
 	Body             []byte
 	Concurrency      int
 	Requests         int           // total requests (ignored when Duration > 0)
@@ -46,8 +46,10 @@ type Report struct {
 	Method        string         `json:"method"`
 	Concurrency   int            `json:"concurrency"`
 	TotalRequests int            `json:"total_requests"`
-	Success       int            `json:"success"`
-	Failed        int            `json:"failed"`
+	Success       int            `json:"success"`     // completed HTTP responses (all status codes)
+	Status2xx     int            `json:"status_2xx"`  // HTTP 2xx responses
+	Non2xx        int            `json:"non_2xx"`     // non-2xx HTTP responses
+	Failed        int            `json:"failed"`      // network/transport/timeout errors
 	DurationSec   float64        `json:"duration_sec"`
 	QPS           float64        `json:"qps"`
 	TotalBytes    int64          `json:"total_bytes"`
@@ -72,27 +74,37 @@ type sample struct {
 
 // Run executes the HTTP benchmark and returns the aggregated Report.
 func Run(ctx context.Context, opts Options) (*Report, error) {
-	if _, err := url.ParseRequestURI(opts.URL); err != nil {
-		return nil, fmt.Errorf("invalid URL %q: %w", opts.URL, err)
+	u, err := url.ParseRequestURI(opts.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("invalid HTTP(S) URL %q", opts.URL)
 	}
 	method := strings.ToUpper(strings.TrimSpace(opts.Method))
 	if method == "" {
 		method = http.MethodGet
 	}
+	for i := 0; i < len(method); i++ {
+		c := method[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+			return nil, fmt.Errorf("invalid HTTP method %q", opts.Method)
+		}
+	}
+	if opts.Concurrency <= 0 {
+		return nil, fmt.Errorf("concurrency (-c) must be positive, got %d", opts.Concurrency)
+	}
+	if opts.Duration < 0 {
+		return nil, fmt.Errorf("duration (-z) cannot be negative, got %s", opts.Duration)
+	}
+	if opts.Duration == 0 && opts.Requests <= 0 {
+		return nil, fmt.Errorf("requests (-n) must be positive, got %d", opts.Requests)
+	}
+	if opts.Timeout <= 0 {
+		return nil, fmt.Errorf("timeout (-t) must be positive, got %s", opts.Timeout)
+	}
+
 	conc := opts.Concurrency
-	if conc <= 0 {
-		conc = 10
-	}
 	totalReqs := opts.Requests
-	if opts.Duration <= 0 && totalReqs <= 0 {
-		totalReqs = 100
-	}
-	if opts.Duration <= 0 && conc > totalReqs {
+	if opts.Duration == 0 && conc > totalReqs {
 		conc = totalReqs
-	}
-	timeout := opts.Timeout
-	if timeout <= 0 {
-		timeout = 10 * time.Second
 	}
 
 	rt := opts.Transport
@@ -110,7 +122,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 	client := &http.Client{
 		Transport: rt,
-		Timeout:   timeout,
+		Timeout:   opts.Timeout,
 	}
 
 	runCtx := ctx
@@ -133,8 +145,16 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		if err != nil {
 			return sample{err: err.Error()}
 		}
-		for k, v := range opts.Headers {
-			req.Header.Set(k, v)
+		for k, vals := range opts.Headers {
+			if strings.EqualFold(k, "Host") {
+				if len(vals) > 0 {
+					req.Host = vals[len(vals)-1]
+				}
+				continue
+			}
+			for _, v := range vals {
+				req.Header.Add(k, v)
+			}
 		}
 		start := time.Now()
 		resp, err := client.Do(req)
@@ -208,6 +228,11 @@ func summarize(targetURL, method string, conc int, elapsed time.Duration, sample
 			continue
 		}
 		rep.Success++
+		if s.status >= 200 && s.status < 300 {
+			rep.Status2xx++
+		} else {
+			rep.Non2xx++
+		}
 		rep.StatusCodes[s.status]++
 		latencies = append(latencies, s.ms)
 		sum += s.ms
@@ -257,7 +282,8 @@ func (r *Report) Render() string {
 	fmt.Fprintf(&b, "Target      : %s %s\n", r.Method, r.URL)
 	fmt.Fprintf(&b, "Concurrency : %d\n", r.Concurrency)
 	fmt.Fprintf(&b, "Duration    : %.2fs\n", r.DurationSec)
-	fmt.Fprintf(&b, "Requests    : %d total (%d ok, %d failed)\n", r.TotalRequests, r.Success, r.Failed)
+	fmt.Fprintf(&b, "Requests    : %d total (%d responses: %d 2xx, %d non-2xx; %d errors)\n",
+		r.TotalRequests, r.Success, r.Status2xx, r.Non2xx, r.Failed)
 	fmt.Fprintf(&b, "QPS         : %.2f req/s\n", r.QPS)
 	fmt.Fprintf(&b, "Transferred : %d bytes\n", r.TotalBytes)
 
@@ -299,8 +325,13 @@ func (r *Report) Render() string {
 
 	if len(r.Errors) > 0 {
 		b.WriteString("\nErrors:\n")
-		for msg, cnt := range r.Errors {
-			fmt.Fprintf(&b, "  [%d] %s\n", cnt, msg)
+		msgs := make([]string, 0, len(r.Errors))
+		for msg := range r.Errors {
+			msgs = append(msgs, msg)
+		}
+		slices.Sort(msgs)
+		for _, msg := range msgs {
+			fmt.Fprintf(&b, "  [%d] %s\n", r.Errors[msg], msg)
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")

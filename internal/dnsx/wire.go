@@ -80,13 +80,21 @@ type Record struct {
 	Value string `json:"value"`
 }
 
+// Question is a decoded DNS question entry.
+type Question struct {
+	Name string
+	Type uint16
+}
+
 // Message is a decoded DNS response packet.
 type Message struct {
-	ID        uint16
-	Rcode     uint8
-	Truncated bool
-	Answers   []Record
-	Authority []Record
+	ID         uint16
+	IsResponse bool
+	Rcode      uint8
+	Truncated  bool
+	Questions  []Question
+	Answers    []Record
+	Authority  []Record
 }
 
 // RcodeName returns the RFC 1035 status name for a response code.
@@ -151,20 +159,33 @@ func buildQuery(name string, qtype uint16) ([]byte, uint16, error) {
 }
 
 func encodeDomainName(name string) ([]byte, error) {
-	s := strings.TrimSuffix(strings.TrimSpace(name), ".")
+	s := strings.TrimSpace(name)
 	if s == "" {
+		return nil, fmt.Errorf("empty domain name")
+	}
+	if s == "." {
 		return []byte{0}, nil
 	}
+	s = strings.TrimSuffix(s, ".")
 	labels := strings.Split(s, ".")
 	var out []byte
 	for _, lbl := range labels {
 		if len(lbl) == 0 || len(lbl) > 63 {
 			return nil, fmt.Errorf("invalid domain label %q in %q", lbl, name)
 		}
+		for i := 0; i < len(lbl); i++ {
+			c := lbl[i]
+			if c <= 0x20 || c >= 0x7F {
+				return nil, fmt.Errorf("invalid character in domain %q (use ASCII/punycode)", name)
+			}
+		}
 		out = append(out, byte(len(lbl)))
 		out = append(out, lbl...)
 	}
 	out = append(out, 0)
+	if len(out) > 255 {
+		return nil, fmt.Errorf("domain name %q exceeds 255-byte DNS wire limit", name)
+	}
 	return out, nil
 }
 
@@ -179,22 +200,30 @@ func parseResponse(pkt []byte) (*Message, error) {
 	anCount := int(binary.BigEndian.Uint16(pkt[6:8]))
 	nsCount := int(binary.BigEndian.Uint16(pkt[8:10]))
 
+	if flags&0x8000 == 0 {
+		return nil, fmt.Errorf("DNS packet is a query, not a response (QR=0)")
+	}
+
 	msg := &Message{
-		ID:        id,
-		Rcode:     uint8(flags & 0x000F),
-		Truncated: flags&0x0200 != 0,
+		ID:         id,
+		IsResponse: true,
+		Rcode:      uint8(flags & 0x000F),
+		Truncated:  flags&0x0200 != 0,
 	}
 
 	off := 12
 	for i := 0; i < qdCount; i++ {
+		var qname string
 		var err error
-		_, off, err = decodeDomainName(pkt, off)
+		qname, off, err = decodeDomainName(pkt, off, len(pkt))
 		if err != nil {
 			return nil, fmt.Errorf("decode question %d: %w", i, err)
 		}
 		if off+4 > len(pkt) {
 			return nil, fmt.Errorf("truncated question section")
 		}
+		qtype := binary.BigEndian.Uint16(pkt[off : off+2])
+		msg.Questions = append(msg.Questions, Question{Name: qname, Type: qtype})
 		off += 4
 	}
 
@@ -218,7 +247,7 @@ func parseResponse(pkt []byte) (*Message, error) {
 }
 
 func decodeRR(pkt []byte, off int) (Record, int, error) {
-	name, off, err := decodeDomainName(pkt, off)
+	name, off, err := decodeDomainName(pkt, off, len(pkt))
 	if err != nil {
 		return Record{}, 0, err
 	}
@@ -245,7 +274,8 @@ func decodeRR(pkt []byte, off int) (Record, int, error) {
 }
 
 func decodeRDATA(pkt []byte, off, rdLen int, rtype uint16) (string, error) {
-	raw := pkt[off : off+rdLen]
+	end := off + rdLen
+	raw := pkt[off:end]
 	switch rtype {
 	case TypeA:
 		if rdLen != 4 {
@@ -258,14 +288,14 @@ func decodeRDATA(pkt []byte, off, rdLen int, rtype uint16) (string, error) {
 		}
 		return net.IP(raw).String(), nil
 	case TypeCNAME, TypeNS, TypePTR:
-		name, _, err := decodeDomainName(pkt, off)
+		name, _, err := decodeDomainName(pkt, off, end)
 		return name, err
 	case TypeMX:
 		if rdLen < 3 {
 			return "", fmt.Errorf("invalid MX record length %d", rdLen)
 		}
 		pref := binary.BigEndian.Uint16(raw[0:2])
-		exch, _, err := decodeDomainName(pkt, off+2)
+		exch, _, err := decodeDomainName(pkt, off+2, end)
 		if err != nil {
 			return "", err
 		}
@@ -276,22 +306,22 @@ func decodeRDATA(pkt []byte, off, rdLen int, rtype uint16) (string, error) {
 			l := int(raw[i])
 			i++
 			if i+l > rdLen {
-				break
+				return "", fmt.Errorf("truncated TXT chunk")
 			}
 			chunks = append(chunks, string(raw[i:i+l]))
 			i += l
 		}
 		return strings.Join(chunks, ""), nil
 	case TypeSOA:
-		mname, next, err := decodeDomainName(pkt, off)
+		mname, next, err := decodeDomainName(pkt, off, end)
 		if err != nil {
 			return "", err
 		}
-		rname, next, err := decodeDomainName(pkt, next)
+		rname, next, err := decodeDomainName(pkt, next, end)
 		if err != nil {
 			return "", err
 		}
-		if next+20 > off+rdLen {
+		if next+20 > end {
 			return "", fmt.Errorf("truncated SOA record")
 		}
 		serial := binary.BigEndian.Uint32(pkt[next : next+4])
@@ -307,7 +337,7 @@ func decodeRDATA(pkt []byte, off, rdLen int, rtype uint16) (string, error) {
 		prio := binary.BigEndian.Uint16(raw[0:2])
 		weight := binary.BigEndian.Uint16(raw[2:4])
 		port := binary.BigEndian.Uint16(raw[4:6])
-		target, _, err := decodeDomainName(pkt, off+6)
+		target, _, err := decodeDomainName(pkt, off+6, end)
 		if err != nil {
 			return "", err
 		}
@@ -329,12 +359,15 @@ func decodeRDATA(pkt []byte, off, rdLen int, rtype uint16) (string, error) {
 	}
 }
 
-func decodeDomainName(pkt []byte, off int) (string, int, error) {
+// decodeDomainName reads a DNS name starting at off. Inline bytes (before any
+// compression jump) are bounded by inlineLimit to prevent RDATA overreads.
+func decodeDomainName(pkt []byte, off, inlineLimit int) (string, int, error) {
 	var labels []string
 	origNext := -1
 	jumped := 0
+	limit := inlineLimit
 	for {
-		if off >= len(pkt) {
+		if off >= limit || off >= len(pkt) {
 			return "", 0, fmt.Errorf("domain name out of bounds")
 		}
 		length := int(pkt[off])
@@ -343,22 +376,29 @@ func decodeDomainName(pkt []byte, off int) (string, int, error) {
 			break
 		}
 		if length&0xC0 == 0xC0 {
-			if off+1 >= len(pkt) {
+			if off+1 >= limit || off+1 >= len(pkt) {
 				return "", 0, fmt.Errorf("truncated compression pointer")
 			}
 			ptr := int(binary.BigEndian.Uint16(pkt[off:off+2]) & 0x3FFF)
+			if ptr >= len(pkt) {
+				return "", 0, fmt.Errorf("compression pointer out of bounds")
+			}
 			if origNext < 0 {
 				origNext = off + 2
 			}
 			off = ptr
+			limit = len(pkt) // pointer jumps may reference anywhere earlier in pkt
 			jumped++
 			if jumped > 20 {
 				return "", 0, fmt.Errorf("DNS compression pointer loop")
 			}
 			continue
 		}
+		if length&0xC0 != 0 {
+			return "", 0, fmt.Errorf("invalid DNS label length byte 0x%02x", length)
+		}
 		off++
-		if off+length > len(pkt) {
+		if off+length > limit || off+length > len(pkt) {
 			return "", 0, fmt.Errorf("domain label out of bounds")
 		}
 		labels = append(labels, string(pkt[off:off+length]))

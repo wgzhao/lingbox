@@ -15,6 +15,26 @@ func TestParseProcNet(t *testing.T) {
 	if got[0].Address != "127.0.0.1" || got[0].Port != 8080 || got[0].PID != 4242 || got[0].Process != "nginx" {
 		t.Errorf("unexpected entry: %+v", got[0])
 	}
+
+	// IPv6 loopback (::1) listening on port 443 (0x01BB).
+	sample6 := `  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 00000000000000000000000001000000:01BB 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 55555 1 00000000 100 0 0 10 0
+`
+	got6 := parseProcNet(sample6, "tcp6", "0A", map[string]procInfo{"55555": {pid: 77, name: "caddy"}})
+	if len(got6) != 1 || got6[0].Address != "::1" || got6[0].Port != 443 || got6[0].Process != "caddy" {
+		t.Errorf("unexpected IPv6 entry: %+v", got6)
+	}
+}
+
+func TestFilterTCPAndUDPUnion(t *testing.T) {
+	entries := []Entry{
+		{Proto: "tcp", Address: "0.0.0.0", Port: 80, PID: 1, Process: "nginx"},
+		{Proto: "udp", Address: "0.0.0.0", Port: 53, PID: 2, Process: "dnsmasq"},
+	}
+	both := Filter(entries, FilterOptions{TCPOnly: true, UDPOnly: true})
+	if len(both) != 2 {
+		t.Fatalf("expected union of 2 entries when both --tcp and --udp are set, got %d", len(both))
+	}
 }
 
 func TestParseLsof(t *testing.T) {

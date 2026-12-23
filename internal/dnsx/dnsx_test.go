@@ -3,7 +3,10 @@ package dnsx
 import (
 	"encoding/binary"
 	"net"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -65,6 +68,80 @@ func TestBuildAndParseWireResponse(t *testing.T) {
 	}
 }
 
+func TestWireHardening(t *testing.T) {
+	// Reject query packet (QR=0).
+	q, _, _ := buildQuery("example.com", TypeA)
+	if _, err := parseResponse(q); err == nil {
+		t.Error("expected error when QR=0")
+	}
+
+	// Reject compression loop.
+	loop := make([]byte, 14)
+	binary.BigEndian.PutUint16(loop[2:4], 0x8180)
+	binary.BigEndian.PutUint16(loop[4:6], 1)
+	loop[12], loop[13] = 0xC0, 0x0C // points to itself
+	if _, err := parseResponse(loop); err == nil {
+		t.Error("expected error for compression pointer loop")
+	}
+
+	// Reject RDATA name reading past rdLen.
+	over := make([]byte, len(q))
+	copy(over, q)
+	binary.BigEndian.PutUint16(over[2:4], 0x8180)
+	binary.BigEndian.PutUint16(over[6:8], 1)
+	over = append(over, 0xC0, 0x0C)
+	over = binary.BigEndian.AppendUint16(over, TypeCNAME)
+	over = binary.BigEndian.AppendUint16(over, 1)
+	over = binary.BigEndian.AppendUint32(over, 60)
+	over = binary.BigEndian.AppendUint16(over, 2) // rdLen=2, but label claims 5 bytes
+	over = append(over, 5, 'a', 'b', 'c', 'd', 'e', 0)
+	if _, err := parseResponse(over); err == nil {
+		t.Error("expected error when CNAME RDATA overflows rdLen")
+	}
+
+	// Reject spaces / >255 bytes in domain name.
+	if _, err := encodeDomainName("bad host.com"); err == nil {
+		t.Error("expected error for space in domain")
+	}
+	tooLong := strings.Repeat("a.", 130) + "com"
+	if _, err := encodeDomainName(tooLong); err == nil {
+		t.Error("expected error for >255 byte domain")
+	}
+}
+
+func TestEvaluateConsensusAndMalformedResolvConf(t *testing.T) {
+	// 0 or 1 successful responder -> insufficient.
+	allErr := []*QueryResult{{Error: "timeout"}, {Error: "timeout"}}
+	if got := EvaluateConsensus(allErr); got != ConsensusInsufficient {
+		t.Errorf("allErr consensus = %q, want insufficient", got)
+	}
+	oneOK := []*QueryResult{{Rcode: "NOERROR", Answers: []Record{{Value: "1.2.3.4"}}}, {Error: "timeout"}}
+	if got := EvaluateConsensus(oneOK); got != ConsensusInsufficient {
+		t.Errorf("oneOK consensus = %q, want insufficient", got)
+	}
+	twoSame := []*QueryResult{
+		{Rcode: "NOERROR", Answers: []Record{{Value: "1.2.3.4"}}},
+		{Rcode: "NOERROR", Answers: []Record{{Value: "1.2.3.4"}}},
+	}
+	if got := EvaluateConsensus(twoSame); got != ConsensusConsistent {
+		t.Errorf("twoSame consensus = %q, want consistent", got)
+	}
+	twoDiff := []*QueryResult{
+		{Rcode: "NOERROR", Answers: []Record{{Value: "1.2.3.4"}}},
+		{Rcode: "NOERROR", Answers: []Record{{Value: "5.6.7.8"}}},
+	}
+	if got := EvaluateConsensus(twoDiff); got != ConsensusDiffers {
+		t.Errorf("twoDiff consensus = %q, want differs", got)
+	}
+
+	// Malformed resolv.conf ("nameserver @") must not stack-overflow.
+	tmp := filepath.Join(t.TempDir(), "resolv.conf")
+	_ = os.WriteFile(tmp, []byte("nameserver @\nnameserver 8.8.8.8\n"), 0o600)
+	if got := defaultServerFromFile(tmp); got != "8.8.8.8:53" {
+		t.Errorf("defaultServerFromFile = %q, want 8.8.8.8:53", got)
+	}
+}
+
 func TestParseRecordTypesAndDoHPresets(t *testing.T) {
 	for _, name := range []string{"a", "AAAA", "cname", "MX", "txt", "NS", "soa", "PTR", "SRV", "CAA"} {
 		if _, err := ParseRecordType(name); err != nil {
@@ -77,6 +154,9 @@ func TestParseRecordTypesAndDoHPresets(t *testing.T) {
 	u, err := ResolveDoHURL("cloudflare")
 	if err != nil || u != "https://cloudflare-dns.com/dns-query" {
 		t.Errorf("ResolveDoHURL(cloudflare) = %q, %v", u, err)
+	}
+	if _, err := ResolveDoHURL("http://insecure.example/dns-query"); err == nil {
+		t.Errorf("expected error for plain http:// DoH URL")
 	}
 	got := CanonicalValues([]Record{{Value: "b"}, {Value: "a"}, {Value: "b"}})
 	if !slices.Equal(got, []string{"a", "b"}) {

@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseAndFilter(t *testing.T) {
 	input := strings.Join([]string{
 		`{"time":"2026-12-23T10:00:01Z","level":"info","msg":"started","port":8080,"status":200}`,
-		`{"time":"2026-12-23T10:00:02Z","level":"error","msg":"db timeout","service":"orders","status":500}`,
+		`{"time":"2026-12-23T10:00:02Z","severity":"error","msg":"db timeout","service":"orders","status":500}`,
 		`ts=2026-12-23T10:00:03Z level=warn msg="slow query" service=orders duration=420ms`,
-		`plain unstructured line`,
+		`user=alice action=login`,
 	}, "\n")
 
 	var out bytes.Buffer
@@ -27,8 +28,8 @@ func TestParseAndFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Process: %v", err)
 	}
-	if stats.TotalLines != 4 || stats.MatchedLines != 2 {
-		t.Fatalf("unexpected counts: %+v", stats)
+	if stats.TotalLines != 4 || stats.MatchedLines != 2 || stats.PlainLines != 1 {
+		t.Fatalf("unexpected counts (plain line must not be parsed as logfmt): %+v", stats)
 	}
 	if stats.Levels["ERROR"] != 1 || stats.Levels["WARN"] != 1 {
 		t.Errorf("unexpected levels: %+v", stats.Levels)
@@ -39,8 +40,52 @@ func TestParseAndFilter(t *testing.T) {
 	if !strings.Contains(out.String(), "db timeout") || !strings.Contains(out.String(), "slow query") {
 		t.Errorf("unexpected output:\n%s", out.String())
 	}
-	if len(stats.TopErrors) != 1 || stats.TopErrors[0].Message != "db timeout" {
-		t.Errorf("unexpected top errors: %+v", stats.TopErrors)
+}
+
+func TestSeverityAliasAndNumericLevelAndDuplicateKeys(t *testing.T) {
+	// -f severity=error must match JSON {"severity":"error"}.
+	f, _ := ParseFieldFilter("severity=error")
+	var out bytes.Buffer
+	stats, err := Process(strings.NewReader(`{"severity":"error","msg":"boom"}`+"\n"), &out, Options{Fields: []FieldFilter{f}})
+	if err != nil || stats.MatchedLines != 1 {
+		t.Fatalf("severity filter failed: err=%v stats=%+v", err, stats)
+	}
+
+	// Numeric Pino level (50 -> ERROR).
+	e := ParseLine(`{"level":50,"msg":"pino err"}`)
+	if !e.HasLvl || e.Level != LevelError {
+		t.Fatalf("numeric level 50 = %v (has=%v), want ERROR", e.Level, e.HasLvl)
+	}
+
+	// Duplicate keys in logfmt should only appear once in Keys.
+	dup := ParseLine(`level=info msg="hello\nworld" k=1 k=2`)
+	if len(dup.Keys) != 1 || dup.Fields["k"] != "2" {
+		t.Fatalf("duplicate keys not deduped: keys=%v fields=%v", dup.Keys, dup.Fields)
+	}
+	if dup.Message != "hello\nworld" {
+		t.Fatalf("escaped newline not decoded: %q", dup.Message)
+	}
+}
+
+func TestNumericTimestampsAndEscapeSanitization(t *testing.T) {
+	ref := time.Date(2026, 6, 15, 12, 34, 56, 789000000, time.UTC)
+	want := ref.Local().Format("15:04:05.000")
+
+	for _, raw := range []string{
+		"1781526896789",       // ms
+		"1781526896789000",    // us
+		"1781526896789000000", // ns
+	} {
+		if got := formatTimestamp(raw); got != want {
+			t.Errorf("formatTimestamp(%s) = %q, want %q", raw, got, want)
+		}
+	}
+
+	// ANSI/OSC escape injection must be sanitized in formatted output.
+	evil := ParseLine(`{"level":"info","msg":"ok\u001b]52;c;ZWF2aWw=\u0007"}`)
+	rendered := FormatEntry(evil, false)
+	if strings.Contains(rendered, "\x1b") || strings.Contains(rendered, "\x07") {
+		t.Fatalf("unsanitized control chars in output: %q", rendered)
 	}
 }
 

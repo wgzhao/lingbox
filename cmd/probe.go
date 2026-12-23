@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -26,7 +27,7 @@ var probeCmd = &cobra.Command{
 	Example: `  lingbox probe example.com:443 -c 5
   lingbox probe example.com -p 22,80,443,3306,6379
   lingbox probe https://example.com
-  lingbox probe https://api.example.com/health -H "Authorization: Bearer tok" --json`,
+  lingbox probe https://api.example.com/health -H "Host: example.com" --json`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		target := strings.TrimSpace(args[0])
@@ -46,14 +47,14 @@ var probeCmd = &cobra.Command{
 
 		// Mode 1: HTTP/HTTPS timing breakdown.
 		if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
-			headers := make(map[string]string, len(headersRaw))
+			headers := make(http.Header)
 			for _, h := range headersRaw {
 				k, v, ok := strings.Cut(h, ":")
-				if !ok {
+				if !ok || strings.TrimSpace(k) == "" {
 					reportProbeError(cmd, asJSON, fmt.Errorf("invalid header %q (expected Key: Value)", h))
 					return
 				}
-				headers[strings.TrimSpace(k)] = strings.TrimSpace(v)
+				headers.Add(strings.TrimSpace(k), strings.TrimSpace(v))
 			}
 			res, err := probe.HTTPTrace(ctx, probe.HTTPTraceOptions{
 				URL:         target,
@@ -65,11 +66,13 @@ var probeCmd = &cobra.Command{
 			})
 			if err != nil {
 				reportProbeError(cmd, asJSON, err)
-				os.Exit(1)
 				return
 			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "URL        : %s %s\n", res.Method, res.URL)
+			if res.FinalURL != "" {
+				fmt.Fprintf(&b, "Final URL  : %s (%d redirect(s))\n", res.FinalURL, res.Redirects)
+			}
 			if res.RemoteAddr != "" {
 				fmt.Fprintf(&b, "Remote     : %s\n", res.RemoteAddr)
 			}
@@ -100,21 +103,22 @@ var probeCmd = &cobra.Command{
 			ports, err := probe.ParsePorts(portsSpec)
 			if err != nil {
 				reportProbeError(cmd, asJSON, err)
-				os.Exit(1)
 				return
 			}
-			results := probe.ScanPorts(ctx, target, ports, timeout, concurrency)
+			results, err := probe.ScanPorts(ctx, target, ports, timeout, concurrency)
+			if err != nil {
+				reportProbeError(cmd, asJSON, err)
+				return
+			}
 			openCount := 0
 			var b strings.Builder
 			fmt.Fprintf(&b, "Target: %s (%d ports scanned)\n\n", target, len(results))
-			fmt.Fprintf(&b, "%-8s %-8s %-10s %s\n", "PORT", "STATE", "RTT", "SERVICE")
+			fmt.Fprintf(&b, "%-8s %-9s %-10s %s\n", "PORT", "STATE", "RTT", "SERVICE")
 			for _, r := range results {
-				state := "closed"
 				if r.Open {
-					state = "open"
 					openCount++
 				}
-				fmt.Fprintf(&b, "%-8d %-8s %7.2fms  %s\n", r.Port, state, r.RTTMs, r.Service)
+				fmt.Fprintf(&b, "%-8d %-9s %7.2fms  %s\n", r.Port, r.State, r.RTTMs, r.Service)
 			}
 			fmt.Fprintf(&b, "\nOpen: %d / %d", openCount, len(results))
 			text := b.String()
@@ -136,13 +140,11 @@ var probeCmd = &cobra.Command{
 		host, portStr, err := net.SplitHostPort(target)
 		if err != nil {
 			reportProbeError(cmd, asJSON, fmt.Errorf("expected host:port, http(s)://url, or host with -p/--ports"))
-			os.Exit(1)
 			return
 		}
 		port, err := strconv.Atoi(portStr)
 		if err != nil || port < 1 || port > 65535 {
 			reportProbeError(cmd, asJSON, fmt.Errorf("invalid port %q", portStr))
-			os.Exit(1)
 			return
 		}
 
@@ -160,7 +162,7 @@ var probeCmd = &cobra.Command{
 			}
 		}
 
-		stats := probe.TCPing(ctx, probe.TCPingOptions{
+		stats, err := probe.TCPing(ctx, probe.TCPingOptions{
 			Host:     host,
 			Port:     port,
 			Count:    count,
@@ -168,6 +170,10 @@ var probeCmd = &cobra.Command{
 			Timeout:  timeout,
 			OnSample: liveCallback,
 		})
+		if err != nil {
+			reportProbeError(cmd, asJSON, err)
+			return
+		}
 
 		summary := fmt.Sprintf("--- %s:%d tcping statistics ---\n%d probes sent, %d succeeded, %.1f%% loss\nrtt min/avg/p95/max = %.2f / %.2f / %.2f / %.2f ms",
 			stats.Host, stats.Port, stats.Sent, stats.Received, stats.LossPct,
@@ -175,9 +181,9 @@ var probeCmd = &cobra.Command{
 
 		if asJSON {
 			_ = writeResult(cmd.OutOrStdout(), "probe", summary, summary, stats)
-		} else {
-			fmt.Fprintln(cmd.OutOrStdout(), "\n"+summary)
+			return
 		}
+		fmt.Fprintln(cmd.OutOrStdout(), "\n"+summary)
 		if stats.Received == 0 {
 			os.Exit(1)
 		}
@@ -190,6 +196,7 @@ func reportProbeError(cmd *cobra.Command, asJSON bool, err error) {
 		return
 	}
 	fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+	os.Exit(1)
 }
 
 func init() {

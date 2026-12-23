@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -55,12 +56,15 @@ type TCPingOptions struct {
 
 // TCPing dials host:port Count times and returns per-probe samples and summary
 // statistics (min, avg, p95, max, packet loss).
-func TCPing(ctx context.Context, opts TCPingOptions) *TCPStats {
+func TCPing(ctx context.Context, opts TCPingOptions) (*TCPStats, error) {
 	if opts.Count <= 0 {
-		opts.Count = 4
+		return nil, fmt.Errorf("count must be positive, got %d", opts.Count)
 	}
 	if opts.Timeout <= 0 {
-		opts.Timeout = 3 * time.Second
+		return nil, fmt.Errorf("timeout must be positive, got %s", opts.Timeout)
+	}
+	if opts.Interval < 0 {
+		return nil, fmt.Errorf("interval cannot be negative, got %s", opts.Interval)
 	}
 	addr := net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port))
 	dialer := &net.Dialer{Timeout: opts.Timeout}
@@ -126,13 +130,14 @@ func TCPing(ctx context.Context, opts TCPingOptions) *TCPStats {
 		stats.AvgMs = roundMs(sum / float64(len(rtts)))
 		stats.P95Ms = roundMs(percentile(rtts, 95))
 	}
-	return stats
+	return stats, nil
 }
 
 // PortResult reports whether a single TCP port is open.
 type PortResult struct {
 	Port    int     `json:"port"`
 	Open    bool    `json:"open"`
+	State   string  `json:"state"` // "open", "timeout", "refused", "closed"
 	RTTMs   float64 `json:"rtt_ms"`
 	Service string  `json:"service,omitempty"`
 	Error   string  `json:"error,omitempty"`
@@ -183,12 +188,18 @@ func ParsePorts(spec string) ([]int, error) {
 
 // ScanPorts probes the given TCP ports on host concurrently and returns
 // results sorted by port number.
-func ScanPorts(ctx context.Context, host string, ports []int, timeout time.Duration, concurrency int) []PortResult {
+func ScanPorts(ctx context.Context, host string, ports []int, timeout time.Duration, concurrency int) ([]PortResult, error) {
+	if host == "" {
+		return nil, fmt.Errorf("host cannot be empty")
+	}
+	if _, _, err := net.SplitHostPort(host); err == nil {
+		return nil, fmt.Errorf("target %q includes a port; omit the port when using -p/--ports", host)
+	}
 	if timeout <= 0 {
-		timeout = 2 * time.Second
+		return nil, fmt.Errorf("timeout must be positive, got %s", timeout)
 	}
 	if concurrency <= 0 {
-		concurrency = 50
+		return nil, fmt.Errorf("concurrency must be positive, got %d", concurrency)
 	}
 	if concurrency > len(ports) && len(ports) > 0 {
 		concurrency = len(ports)
@@ -215,8 +226,10 @@ func ScanPorts(ctx context.Context, host string, ports []int, timeout time.Durat
 			}
 			if err != nil {
 				r.Error = err.Error()
+				r.State = classifyPortError(err)
 			} else {
 				r.Open = true
+				r.State = "open"
 				conn.Close()
 			}
 			results[idx] = r
@@ -226,89 +239,144 @@ func ScanPorts(ctx context.Context, host string, ports []int, timeout time.Durat
 	slices.SortFunc(results, func(a, b PortResult) int {
 		return cmp.Compare(a.Port, b.Port)
 	})
-	return results
+	return results, nil
+}
+
+func classifyPortError(err error) string {
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return "timeout"
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "refused") {
+		return "refused"
+	}
+	return "closed"
 }
 
 // HTTPTiming captures phase-by-phase timing for a single HTTP/HTTPS request.
 type HTTPTiming struct {
-	URL         string  `json:"url"`
-	Method      string  `json:"method"`
-	RemoteAddr  string  `json:"remote_addr,omitempty"`
-	Proto       string  `json:"proto,omitempty"`
-	StatusCode  int     `json:"status_code"`
-	Status      string  `json:"status"`
-	BodyBytes   int64   `json:"body_bytes"`
-	TLSVersion  string  `json:"tls_version,omitempty"`
-	DNSMs       float64 `json:"dns_ms"`
-	TCPMs       float64 `json:"tcp_ms"`
-	TLSMs       float64 `json:"tls_ms"`
-	TTFBMs      float64 `json:"ttfb_ms"`
-	TransferMs  float64 `json:"transfer_ms"`
-	TotalMs     float64 `json:"total_ms"`
+	URL        string  `json:"url"`
+	FinalURL   string  `json:"final_url,omitempty"`
+	Redirects  int     `json:"redirects,omitempty"`
+	Method     string  `json:"method"`
+	RemoteAddr string  `json:"remote_addr,omitempty"`
+	Proto      string  `json:"proto,omitempty"`
+	StatusCode int     `json:"status_code"`
+	Status     string  `json:"status"`
+	BodyBytes  int64   `json:"body_bytes"`
+	TLSVersion string  `json:"tls_version,omitempty"`
+	DNSMs      float64 `json:"dns_ms"`
+	TCPMs      float64 `json:"tcp_ms"`
+	TLSMs      float64 `json:"tls_ms"`
+	TTFBMs     float64 `json:"ttfb_ms"`
+	TransferMs float64 `json:"transfer_ms"`
+	TotalMs    float64 `json:"total_ms"`
 }
 
 // HTTPTraceOptions configures HTTPTrace.
 type HTTPTraceOptions struct {
-	URL        string
-	Method     string
-	Headers    map[string]string
-	Timeout    time.Duration
-	Insecure   bool
+	URL         string
+	Method      string
+	Headers     http.Header
+	Timeout     time.Duration
+	Insecure    bool
 	FollowRedir bool
+	Transport   http.RoundTripper // optional override for testing
 }
 
 // HTTPTrace performs a single HTTP/HTTPS request with httptrace instrumentation
-// and returns phase-by-phase latency measurements.
+// and returns phase-by-phase latency measurements for the final hop (plus
+// total end-to-end duration across any redirects).
 func HTTPTrace(ctx context.Context, opts HTTPTraceOptions) (*HTTPTiming, error) {
-	if _, err := url.ParseRequestURI(opts.URL); err != nil {
-		return nil, fmt.Errorf("invalid URL %q: %w", opts.URL, err)
+	u, err := url.ParseRequestURI(opts.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("invalid HTTP(S) URL %q", opts.URL)
 	}
-	method := opts.Method
+	method := strings.ToUpper(strings.TrimSpace(opts.Method))
 	if method == "" {
 		method = http.MethodGet
 	}
+	if !isValidHTTPMethod(method) {
+		return nil, fmt.Errorf("invalid HTTP method %q", opts.Method)
+	}
 	timeout := opts.Timeout
 	if timeout <= 0 {
-		timeout = 10 * time.Second
+		return nil, fmt.Errorf("timeout must be positive, got %s", timeout)
 	}
 
 	var (
+		mu                  sync.Mutex
 		dnsStart, dnsDone   time.Time
 		connStart, connDone time.Time
 		tlsStart, tlsDone   time.Time
 		gotConn, firstByte  time.Time
 		remoteAddr          string
 		tlsVer              uint16
+		redirects           int
 	)
 
+	resetHop := func() {
+		mu.Lock()
+		dnsStart, dnsDone = time.Time{}, time.Time{}
+		connStart, connDone = time.Time{}, time.Time{}
+		tlsStart, tlsDone = time.Time{}, time.Time{}
+		gotConn, firstByte = time.Time{}, time.Time{}
+		remoteAddr = ""
+		tlsVer = 0
+		mu.Unlock()
+	}
+
 	trace := &httptrace.ClientTrace{
-		DNSStart: func(httptrace.DNSStartInfo) { dnsStart = time.Now() },
-		DNSDone:  func(httptrace.DNSDoneInfo) { dnsDone = time.Now() },
+		DNSStart: func(httptrace.DNSStartInfo) {
+			mu.Lock()
+			dnsStart = time.Now()
+			mu.Unlock()
+		},
+		DNSDone: func(httptrace.DNSDoneInfo) {
+			mu.Lock()
+			dnsDone = time.Now()
+			mu.Unlock()
+		},
 		ConnectStart: func(_, _ string) {
-			if connStart.IsZero() {
-				connStart = time.Now()
-			}
+			mu.Lock()
+			connStart = time.Now()
+			connDone = time.Time{}
+			mu.Unlock()
 		},
 		ConnectDone: func(_, addr string, err error) {
-			if err == nil && connDone.IsZero() {
+			if err == nil {
+				mu.Lock()
 				connDone = time.Now()
 				remoteAddr = addr
+				mu.Unlock()
 			}
 		},
-		TLSHandshakeStart: func() { tlsStart = time.Now() },
+		TLSHandshakeStart: func() {
+			mu.Lock()
+			tlsStart = time.Now()
+			mu.Unlock()
+		},
 		TLSHandshakeDone: func(state tls.ConnectionState, err error) {
 			if err == nil {
+				mu.Lock()
 				tlsDone = time.Now()
 				tlsVer = state.Version
+				mu.Unlock()
 			}
 		},
 		GotConn: func(info httptrace.GotConnInfo) {
+			mu.Lock()
 			gotConn = time.Now()
 			if remoteAddr == "" && info.Conn != nil {
 				remoteAddr = info.Conn.RemoteAddr().String()
 			}
+			mu.Unlock()
 		},
-		GotFirstResponseByte: func() { firstByte = time.Now() },
+		GotFirstResponseByte: func() {
+			mu.Lock()
+			firstByte = time.Now()
+			mu.Unlock()
+		},
 	}
 
 	reqCtx, cancel := context.WithTimeout(httptrace.WithClientTrace(ctx, trace), timeout)
@@ -318,26 +386,37 @@ func HTTPTrace(ctx context.Context, opts HTTPTraceOptions) (*HTTPTiming, error) 
 	if err != nil {
 		return nil, err
 	}
-	for k, v := range opts.Headers {
-		req.Header.Set(k, v)
-	}
+	ApplyHeaders(req, opts.Headers)
 
-	transport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DisableKeepAlives:     true, // force fresh connection so timings are accurate
-		ForceAttemptHTTP2:     true,
-		TLSClientConfig:       &tls.Config{InsecureSkipVerify: opts.Insecure},
-		ResponseHeaderTimeout: timeout,
+	rt := opts.Transport
+	if rt == nil {
+		transport := &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DisableKeepAlives:     true, // force fresh connection so timings are accurate
+			ForceAttemptHTTP2:     true,
+			TLSClientConfig:       &tls.Config{InsecureSkipVerify: opts.Insecure},
+			ResponseHeaderTimeout: timeout,
+		}
+		defer transport.CloseIdleConnections()
+		rt = transport
 	}
-	defer transport.CloseIdleConnections()
 
 	client := &http.Client{
-		Transport: transport,
+		Transport: rt,
 		Timeout:   timeout,
 	}
 	if !opts.FollowRedir {
 		client.CheckRedirect = func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
+		}
+	} else {
+		client.CheckRedirect = func(nextReq *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("stopped after 10 redirects")
+			}
+			redirects = len(via)
+			resetHop()
+			return nil
 		}
 	}
 
@@ -361,8 +440,10 @@ func HTTPTrace(ctx context.Context, opts HTTPTraceOptions) (*HTTPTiming, error) 
 		return roundMs(float64(b.Sub(a)) / float64(time.Millisecond))
 	}
 
+	mu.Lock()
 	res := &HTTPTiming{
 		URL:        opts.URL,
+		Redirects:  redirects,
 		Method:     method,
 		RemoteAddr: remoteAddr,
 		Proto:      resp.Proto,
@@ -377,7 +458,41 @@ func HTTPTrace(ctx context.Context, opts HTTPTraceOptions) (*HTTPTiming, error) 
 		TransferMs: durMs(firstByte, end),
 		TotalMs:    durMs(start, end),
 	}
+	mu.Unlock()
+
+	if resp.Request != nil && resp.Request.URL != nil && resp.Request.URL.String() != opts.URL {
+		res.FinalURL = resp.Request.URL.String()
+	}
 	return res, nil
+}
+
+// ApplyHeaders copies headers onto req, setting req.Host when a Host header is
+// present (Go's http.Transport ignores req.Header["Host"]).
+func ApplyHeaders(req *http.Request, headers http.Header) {
+	for k, vals := range headers {
+		if strings.EqualFold(k, "Host") {
+			if len(vals) > 0 {
+				req.Host = vals[len(vals)-1]
+			}
+			continue
+		}
+		for _, v := range vals {
+			req.Header.Add(k, v)
+		}
+	}
+}
+
+func isValidHTTPMethod(m string) bool {
+	if m == "" {
+		return false
+	}
+	for i := 0; i < len(m); i++ {
+		c := m[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 func tlsVersionName(v uint16) string {
