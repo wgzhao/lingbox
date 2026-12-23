@@ -167,21 +167,28 @@ cat qrcode.png | ./lingbox qrdecode
 
 ## 格式转换 (convert)
 
-在 JSON、YAML、CSV、Markdown 四种格式间互转，采用 pandoc 风格的
-`-i`/`-o`/`-t` 参数。输入格式由 `-i` 文件后缀决定（stdin 时自动检测）；
-目标格式由 `-t` 指定，省略时按 `-o` 文件后缀猜测。
+在 JSON、YAML、TOML、INI、`.env`、CSV、Markdown 七种格式间互转，采用
+pandoc 风格的 `-i`/`-o`/`-f`/`-t` 参数。输入格式由 `-f` 或 `-i` 文件后缀
+决定（stdin 且未指定 `-f` 时自动检测）；目标格式由 `-t` 指定，省略时按
+`-o` 文件后缀猜测。
 
-输入格式：`json`、`yaml`/`yml`、`csv`。输出格式：`json`、`yaml`、`csv`、
-`markdown`。
+输入格式：`json`、`yaml`/`yml`、`toml`、`ini`、`env`、`csv`。输出格式：
+`json`、`yaml`、`toml`、`ini`、`env`、`csv`、`markdown`。
 
 CSV 输出要求顶层为对象数组（首行表头）或标量数组；Markdown 输出还支持
 标量数组（无序列表）和顶层对象（键值两列表格）。单元格中的嵌套对象/数组
 会编码为紧凑 JSON 字符串。CSV 输入以首行为表头，单元格保持字符串（不推断
-类型）。
+类型）。`.env` 支持 `.env` 与 `.env.*` 文件名自动识别，输出时嵌套对象会
+自动按 `_` 扁平化为大写/原键名。
 
 ```bash
 # JSON 转 YAML（目标格式按 -o 后缀猜测）
 ./lingbox convert -i data.json -o data.yaml
+
+# TOML / INI / .env 互转
+./lingbox convert -i config.toml -t json
+./lingbox convert -i .env -t yaml
+./lingbox convert -i app.ini -o app.toml
 
 # CSV 转 Markdown
 ./lingbox convert -i data.csv -t markdown
@@ -189,8 +196,9 @@ CSV 输出要求顶层为对象数组（首行表头）或标量数组；Markdow
 # JSON 转 CSV
 ./lingbox convert -i data.json -o data.csv
 
-# 从标准输入读取（自动检测格式：JSON → YAML → CSV）
+# 从标准输入读取（自动检测格式，或用 -f 显式指定）
 cat data.json | ./lingbox convert -t yaml
+cat .env | ./lingbox convert -f env -t json
 curl -s https://api.example.com/data | ./lingbox convert -o out.yaml
 
 # 输出 Markdown 表格
@@ -210,6 +218,12 @@ cat data.json | ./lingbox json format --sort-keys --compact
 # 校验 JSON 语法（失败时退出码为 1，并报告行列位置）
 ./lingbox json verify data.json
 cat data.json | ./lingbox json verify -q   # 成功时静默
+
+# 轻量路径提取（类 jq 语法，无 jq 环境下救急；路径不存在时退出码为 1）
+cat pod.json | ./lingbox json get .metadata.name -r
+./lingbox json get '.items[].metadata.name' pods.json -c
+./lingbox json get '.items[-1].id' data.json -r
+./lingbox json get '.metadata.labels["app.kubernetes.io/name"]' pod.json -r
 ```
 
 ## Unicode 编解码
@@ -387,19 +401,34 @@ WTFPL），使用历史区划码的老身份证会给出警告；`--strict` 可�
 
 ## Cron 表达式 (cron)
 
+支持标准 5 字段、含秒的 6 字段、含年份的 7 字段 Quartz 表达式以及常用
+`@` 宏；日期与星期字段支持 Quartz 扩展修饰符（`L`、`L-n`、`nW`、`dowL`、
+`dow#n`）。
+
 ```bash
 # 解释表达式并列出后续 5 次运行时间
 ./lingbox cron '*/5 * * * *'
 ./lingbox cron '0 9 * * MON-FRI' -n 10
 
-# 六字段表达式包含秒字段
+# 六字段表达式包含秒字段，七字段表达式包含年份
 ./lingbox cron '30 * * * * *'
+./lingbox cron '0 0 12 * * ? 2027'
+
+# Quartz 扩展修饰符（月末、最近工作日、每月最后/第 N 个周几）
+./lingbox cron '0 0 L * *' -n 3
+./lingbox cron '0 9 15W * ?' -n 3
+./lingbox cron '0 10 ? * MON#3' -n 3
 
 # 支持宏
 ./lingbox cron '@daily'
 
 # 固定起点，便于核对调度
 ./lingbox cron '0 0 1 * *' --from 2026-01-01T00:00:00Z --tz UTC -n 3
+
+# 检测多条 Cron 的触发时间冲突（便于定时任务错峰）
+./lingbox cron overlap '*/15 * * * *' '*/20 * * * *' --window 24h
+./lingbox cron overlap '0 * * * *' '1 * * * *' --within 2m --window 12h
+./lingbox cron overlap '0 2 * * *' '0 2 * * 0' --window 14d --json
 ```
 
 ## 终端图片显示 (imgcat)
@@ -506,6 +535,41 @@ stderr 不是终端时自动关闭进度。
 说明：Go 的 TLS 客户端不支持 SSL 3.0，无法探测该协议；TLS 1.3 的加密
 套件不可逐套件协商，按组列出。
 
+### 批量证书到期巡检 (ssl check)
+
+并发连接多个主机，按紧急程度排序输出证书剩余天数、到期日与信任状态。
+任意主机出现连接错误、已过期或剩余天数不超过 `--warn-days`（默认 30 天）
+时返回退出码 `1`，可直接接入 CI 或定时巡检脚本。
+
+```bash
+# 检查多个域名
+./lingbox ssl check example.com github.com:443
+
+# 从文件读取主机列表（每行一个，支持 # 注释；-f - 表示从 stdin 读取）
+./lingbox ssl check -f domains.txt --warn-days 15 -c 20
+cat domains.txt | ./lingbox ssl check -f - --json
+```
+
+### 证书与私钥匹配校验 (ssl match)
+
+比对证书（PEM/DER）与私钥（PEM/DER：PKCS#8、PKCS#1 RSA、SEC1 EC、Ed25519）
+的公钥是否一致，并输出双方的算法与 SPKI SHA-256 指纹；不匹配时退出码为 `1`。
+
+```bash
+./lingbox ssl match server.crt server.key
+./lingbox ssl match fullchain.pem privkey.pem --json
+```
+
+### 证书格式转换 (ssl convert)
+
+在 PEM 与 DER 格式间互转，目标格式可由 `-t` 指定或根据 `-o` 扩展名推断。
+
+```bash
+./lingbox ssl convert cert.pem -o cert.der
+./lingbox ssl convert cert.der -t pem
+cat cert.der | ./lingbox ssl convert -t pem -o cert.pem
+```
+
 ## 车牌归属地查询 (plate)
 
 按省份或直辖市查询车牌代码。参数支持简称（湘）、全称（湖南省）或不带
@@ -527,24 +591,23 @@ stderr 不是终端时自动关闭进度。
 ./lingbox plate | grep 湘
 ```
 
-## IPv4 子网计算 (ipcalc)
+## IPv4/IPv6 子网计算与 CIDR 工具 (ipcalc)
 
-移植自 [Krischan Jodies 的 ipcalc](http://jodies.de/ipcalc)（v0.41）。输入
-IP 地址与掩码，计算网络地址、广播地址、Cisco 通配掩码与主机范围，并以易
-读的二进制形式展示。指定第二个掩码可以划分子网或超网。
+IPv4 部分移植自 [Krischan Jodies 的 ipcalc](http://jodies.de/ipcalc)（v0.41），
+计算网络地址、广播地址、Cisco 通配掩码与主机范围并以二进制展示；同时支持
+IPv6 CIDR 计算、CIDR 包含/重叠检测与等长子网拆分（均支持 `--json`）。
 
 ```bash
-# 基本计算（省略掩码时默认 /24）
+# 基本计算（省略掩码时 IPv4 默认 /24，IPv6 默认 /64）
 ./lingbox ipcalc 192.168.0.1/24
+./lingbox ipcalc 2001:db8::1/64
 
 # 支持点分十进制与通配（反）掩码
 ./lingbox ipcalc 192.168.0.1/255.255.128.0
 ./lingbox ipcalc 192.168.0.1 0.0.63.255
 
-# 子网划分（第二个掩码大于第一个）
+# 子网划分（第二个掩码大于第一个）与超网合并（第二个掩码小于第一个）
 ./lingbox ipcalc 192.168.0.1 255.255.255.0 255.255.255.128
-
-# 超网合并（第二个掩码小于第一个）
 ./lingbox ipcalc 10.0.0.1 255.255.255.0 255.255.0.0
 
 # 地址段去聚合为 CIDR 块
@@ -553,6 +616,17 @@ IP 地址与掩码，计算网络地址、广播地址、Cisco 通配掩码与�
 
 # 按主机数拆分网络为子网
 ./lingbox ipcalc 10.0.0.0/24 -s 100 50 25
+
+# 按目标前缀长度均分子网（支持 IPv4/IPv6，--limit 默认 256）
+./lingbox ipcalc 10.0.0.0/24 --prefix 26
+./lingbox ipcalc 2001:db8::/48 --prefix 52 --limit 16
+
+# 检查 IP 或子网是否包含于父 CIDR（不包含时退出码为 1）
+./lingbox ipcalc --contains 10.0.0.0/8 10.1.2.3
+./lingbox ipcalc --contains 2001:db8::/32 2001:db8:1::/48
+
+# 检查多组 CIDR 是否重叠（存在重叠时退出码为 1）
+./lingbox ipcalc --overlap 10.0.0.0/16 10.0.1.0/24 192.168.0.0/16
 
 # 只打印地址所属类别的自然掩码
 ./lingbox ipcalc -c 192.168.0.1   # -> 24
@@ -567,8 +641,9 @@ IP 地址与掩码，计算网络地址、广播地址、Cisco 通配掩码与�
 
 ## 临时 Web 服务器 (webserver)
 
-以与 `python3 -m http.server` 相同的界面在当前目录启动临时 HTTP 服务器：
-启动信息、请求日志格式、目录列表与错误页面均一致。
+以与 `python3 -m http.server` 相同的界面在当前目录启动临时 HTTP/HTTPS
+服务器：启动信息、请求日志格式、目录列表与错误页面均一致，并额外提供
+文件上传、Webhook 抓包回显、自签名 HTTPS 与 Basic Auth 认证。
 
 ```bash
 # 在 8000 端口服务当前目录（默认）
@@ -590,6 +665,13 @@ IP 地址与掩码，计算网络地址、广播地址、Cisco 通配掩码与�
 # 开启上传且允许覆盖同名文件
 ./lingbox webserver -u --overwrite -d /tmp/inbox 8080
 
+# 启用临时自签名 HTTPS 与 HTTP Basic Auth 认证
+./lingbox webserver --tls --auth admin:secret --qr 8443
+
+# Webhook / 请求抓包回显模式（终端打印完整请求头与 Body，返回 JSON 回显）
+./lingbox webserver --echo 9000
+./lingbox webserver --echo --echo-status 502 --echo-delay 500ms 9000
+
 # 通过 curl 上传文件
 curl -F "file=@report.tar.gz" http://127.0.0.1:8000/
 curl -T report.tar.gz http://127.0.0.1:8000/
@@ -598,8 +680,11 @@ curl -T report.tar.gz http://127.0.0.1:8000/
 自动识别 MIME 类型、支持 index.html、URL 解码与目录列表。路径穿越
 （".."）会被拦截。开启 `-u/--upload` 后，采用流式临时文件原子落盘，默认
 同名文件自动重命名避让（`foo (1).txt`），目录含 `index.html` 时也可访问
-`/_upload` 打开上传页。请求日志按 python 格式输出到 stderr；Ctrl-C 优雅
-退出（输出 "Keyboard interrupt received, exiting."）。
+`/_upload` 打开上传页。开启 `--tls` 会在内存中动态生成含 `localhost` 与
+本机/局域网 IP SAN 的自签名 ECDSA 证书。开启 `--echo` 后接受任意方法与
+路径，自动格式化 JSON 请求体，便于调试 Webhook 回调与模拟故障响应。
+请求日志按 python 格式输出到 stderr；Ctrl-C 优雅退出（输出
+"Keyboard interrupt received, exiting."）。
 
 ## DBF 文件读取 (dbf)
 

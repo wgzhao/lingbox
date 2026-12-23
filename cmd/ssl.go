@@ -24,8 +24,11 @@ var sslCmd = &cobra.Command{
 	Long: `SSL/TLS certificate inspection and utilities.
 
 Subcommands:
-  cert    Inspect X.509 certificates in detail
-  host    Scan a host's TLS protocols, cipher suites, and certificate`,
+  cert     Inspect X.509 certificates in detail
+  host     Scan a host's TLS protocols, cipher suites, and certificate
+  check    Batch check certificate expiry across multiple hosts
+  match    Verify whether a certificate and private key match
+  convert  Convert certificates between PEM and DER formats`,
 }
 
 // Terminal colors for security ratings (auto-disabled when not a TTY or
@@ -172,10 +175,304 @@ func init() {
 	sslCertCmd.Flags().StringP("file", "f", "", "Read certificate from a PEM or DER (.crt) file")
 	sslHostCmd.Flags().IntP("timeout", "t", 5, "Per-handshake timeout in seconds")
 	sslHostCmd.Flags().BoolP("quiet", "q", false, "Suppress progress output (for batch mode)")
+
+	sslCheckCmd.Flags().StringP("file", "f", "", "Read host list from file (one per line, # comments ignored; - for stdin)")
+	sslCheckCmd.Flags().IntP("timeout", "t", 5, "Per-host connection timeout in seconds")
+	sslCheckCmd.Flags().IntP("warn-days", "w", 30, "Warn (and exit non-zero) if certificate expires within N days (0 to disable)")
+	sslCheckCmd.Flags().IntP("concurrency", "c", 10, "Maximum concurrent TLS checks")
+	sslCheckCmd.Flags().Bool("json", false, "Output a machine-readable JSON result envelope")
+
+	sslMatchCmd.Flags().Bool("json", false, "Output a machine-readable JSON result envelope")
+
+	sslConvertCmd.Flags().StringP("to", "t", "", "Target format: pem or der (default: guessed from -o)")
+	sslConvertCmd.Flags().StringP("output", "o", "", "Output file (default: stdout)")
+
 	sslCmd.AddCommand(sslCertCmd)
 	sslCmd.AddCommand(sslHostCmd)
+	sslCmd.AddCommand(sslCheckCmd)
+	sslCmd.AddCommand(sslMatchCmd)
+	sslCmd.AddCommand(sslConvertCmd)
 	rootCmd.AddCommand(sslCmd)
 	colorEnabled = os.Getenv("NO_COLOR") == "" && term.IsTerminal(int(os.Stdout.Fd()))
+}
+
+var sslCheckCmd = &cobra.Command{
+	Use:   "check [host...]",
+	Short: "Batch check certificate expiry across multiple hosts",
+	Long: `Connect to one or more hosts concurrently and report each certificate's
+expiry date, remaining days, and trust status, sorted by urgency.
+
+Hosts can be passed as arguments and/or read from a file with -f (one host
+per line, blank lines and # comments ignored; use -f - for stdin).
+
+Exits with status 1 if any host has an error, expired certificate, or
+expires within --warn-days, making it suitable for CI/cron alerting.
+
+Examples:
+  lingbox ssl check example.com github.com:443
+  lingbox ssl check -f domains.txt --warn-days 15
+  cat domains.txt | lingbox ssl check -f - --json`,
+	Run: func(cmd *cobra.Command, args []string) {
+		file, _ := cmd.Flags().GetString("file")
+		timeoutSec, _ := cmd.Flags().GetInt("timeout")
+		warnDays, _ := cmd.Flags().GetInt("warn-days")
+		concurrency, _ := cmd.Flags().GetInt("concurrency")
+		asJSON, _ := cmd.Flags().GetBool("json")
+
+		rawTargets := append([]string(nil), args...)
+		if file != "" {
+			var data []byte
+			var err error
+			if file == "-" {
+				data, err = readStdin()
+			} else {
+				data, err = os.ReadFile(file)
+			}
+			if err != nil {
+				if asJSON {
+					_ = writeErrorResult(cmd.OutOrStdout(), "ssl check", err)
+				} else {
+					fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+				}
+				os.Exit(1)
+				return
+			}
+			for line := range strings.SplitSeq(string(data), "\n") {
+				line = strings.TrimSpace(line)
+				if line == "" || strings.HasPrefix(line, "#") {
+					continue
+				}
+				rawTargets = append(rawTargets, line)
+			}
+		}
+
+		if len(rawTargets) == 0 {
+			err := fmt.Errorf("no hosts specified; pass host arguments or -f <file>")
+			if asJSON {
+				_ = writeErrorResult(cmd.OutOrStdout(), "ssl check", err)
+			} else {
+				fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			}
+			os.Exit(1)
+			return
+		}
+
+		targets := make([]ssl.Target, 0, len(rawTargets))
+		for _, raw := range rawTargets {
+			host, port, err := parseHostTarget(raw)
+			if err != nil {
+				if asJSON {
+					_ = writeErrorResult(cmd.OutOrStdout(), "ssl check", fmt.Errorf("%q: %w", raw, err))
+				} else {
+					fmt.Fprintf(cmd.OutOrStderr(), "Error: %q: %v\n", raw, err)
+				}
+				os.Exit(1)
+				return
+			}
+			targets = append(targets, ssl.Target{Raw: raw, Host: host, Port: port})
+		}
+
+		results := ssl.CheckHosts(targets, time.Duration(timeoutSec)*time.Second, warnDays, concurrency, time.Now())
+
+		hasAlert := false
+		var b strings.Builder
+		fmt.Fprintf(&b, "%-8s %-30s %-10s %-12s %-8s %s\n", "STATUS", "TARGET", "DAYS LEFT", "EXPIRES", "TRUST", "DETAIL")
+		for _, r := range results {
+			if r.Status != "ok" {
+				hasAlert = true
+			}
+			statusLabel := strings.ToUpper(r.Status)
+			if !asJSON {
+				switch r.Status {
+				case "ok":
+					statusLabel = colorize(fmt.Sprintf("%-8s", "OK"), cGreen)
+				case "warn":
+					statusLabel = colorize(fmt.Sprintf("%-8s", "WARN"), cYellow)
+				default:
+					statusLabel = colorize(fmt.Sprintf("%-8s", statusLabel), cRed)
+				}
+			} else {
+				statusLabel = fmt.Sprintf("%-8s", statusLabel)
+			}
+
+			if r.Status == "error" {
+				fmt.Fprintf(&b, "%s %-30s %-10s %-12s %-8s %s\n",
+					statusLabel, r.Target, "-", "-", "-", r.Error)
+				continue
+			}
+			trustStr := "untrusted"
+			if r.Trusted {
+				trustStr = "trusted"
+			}
+			fmt.Fprintf(&b, "%s %-30s %-10d %-12s %-8s %s\n",
+				statusLabel, r.Target, r.DaysLeft, r.NotAfter.UTC().Format("2006-01-02"), trustStr, r.Subject)
+		}
+		text := strings.TrimRight(b.String(), "\n")
+
+		if asJSON {
+			extra := struct {
+				WarnDays int               `json:"warn_days"`
+				Alert    bool              `json:"alert"`
+				Results  []ssl.CheckResult `json:"results"`
+			}{
+				WarnDays: warnDays,
+				Alert:    hasAlert,
+				Results:  results,
+			}
+			_ = writeResult(cmd.OutOrStdout(), "ssl check", text, text, extra)
+		} else {
+			fmt.Fprintln(cmd.OutOrStdout(), text)
+		}
+
+		if hasAlert {
+			os.Exit(1)
+		}
+	},
+}
+
+var sslMatchCmd = &cobra.Command{
+	Use:   "match <cert-file> <key-file>",
+	Short: "Verify whether a certificate and private key match",
+	Long: `Compare the public key in an X.509 certificate (PEM or DER) with the
+public key derived from a private key (PEM or DER: PKCS#8, PKCS#1 RSA, or SEC1 EC).
+
+Exits with status 0 if they match, or 1 if they do not match or cannot be parsed.
+
+Examples:
+  lingbox ssl match server.crt server.key
+  lingbox ssl match fullchain.pem privkey.pem --json`,
+	Args: cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		asJSON, _ := cmd.Flags().GetBool("json")
+		certData, err := os.ReadFile(args[0])
+		if err != nil {
+			if asJSON {
+				_ = writeErrorResult(cmd.OutOrStdout(), "ssl match", err)
+			} else {
+				fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			}
+			os.Exit(1)
+			return
+		}
+		keyData, err := os.ReadFile(args[1])
+		if err != nil {
+			if asJSON {
+				_ = writeErrorResult(cmd.OutOrStdout(), "ssl match", err)
+			} else {
+				fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			}
+			os.Exit(1)
+			return
+		}
+
+		res, err := ssl.MatchCertKey(certData, keyData)
+		if err != nil {
+			if asJSON {
+				_ = writeErrorResult(cmd.OutOrStdout(), "ssl match", err)
+			} else {
+				fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			}
+			os.Exit(1)
+			return
+		}
+
+		var b strings.Builder
+		if res.Matched {
+			mark := "✓ MATCH"
+			if !asJSON {
+				mark = colorize(mark, cGreen)
+			}
+			fmt.Fprintf(&b, "Result      : %s\n", mark)
+		} else {
+			mark := "✗ MISMATCH"
+			if !asJSON {
+				mark = colorize(mark, cRed)
+			}
+			fmt.Fprintf(&b, "Result      : %s\n", mark)
+		}
+		fmt.Fprintf(&b, "Subject     : %s\n", res.Subject)
+		fmt.Fprintf(&b, "Cert Key    : %s (%d bits)\n", res.CertKeyAlgorithm, res.CertKeyBits)
+		fmt.Fprintf(&b, "Cert SPKI   : %s\n", res.CertSPKISHA256)
+		fmt.Fprintf(&b, "Priv Key    : %s (%d bits)\n", res.PrivKeyAlgorithm, res.PrivKeyBits)
+		fmt.Fprintf(&b, "Priv SPKI   : %s", res.PrivSPKISHA256)
+		text := b.String()
+
+		if asJSON {
+			copyVal := "mismatch"
+			if res.Matched {
+				copyVal = "match"
+			}
+			_ = writeResult(cmd.OutOrStdout(), "ssl match", text, copyVal, res)
+		} else {
+			fmt.Fprintln(cmd.OutOrStdout(), text)
+		}
+
+		if !res.Matched {
+			os.Exit(1)
+		}
+	},
+}
+
+var sslConvertCmd = &cobra.Command{
+	Use:   "convert [file]",
+	Short: "Convert certificates between PEM and DER formats",
+	Long: `Convert X.509 certificates between PEM and DER formats.
+Input can be a file or stdin; target format is taken from -t/--to or guessed
+from the -o/--output extension (.pem/.crt -> pem, .der/.cer -> der).
+
+Examples:
+  lingbox ssl convert cert.pem -o cert.der
+  lingbox ssl convert cert.der -t pem
+  cat cert.der | lingbox ssl convert -t pem -o cert.pem`,
+	Args: cobra.MaximumNArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		to, _ := cmd.Flags().GetString("to")
+		outFile, _ := cmd.Flags().GetString("output")
+
+		var data []byte
+		var err error
+		if len(args) == 1 {
+			data, err = os.ReadFile(args[0])
+		} else {
+			data, err = readStdin()
+		}
+		if err != nil {
+			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			return
+		}
+		if len(data) == 0 {
+			fmt.Fprintln(cmd.OutOrStderr(), "Error: no input provided; pass a file or pipe data via stdin")
+			return
+		}
+
+		target := strings.ToLower(strings.TrimSpace(to))
+		if target == "" && outFile != "" {
+			switch strings.ToLower(outFile[strings.LastIndex(outFile, ".")+1:]) {
+			case "pem", "crt":
+				target = "pem"
+			case "der", "cer":
+				target = "der"
+			}
+		}
+		if target == "" {
+			fmt.Fprintln(cmd.OutOrStderr(), "Error: target format required; specify -t pem|der or -o with .pem/.der extension")
+			return
+		}
+
+		converted, err := ssl.ConvertCert(data, target)
+		if err != nil {
+			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			return
+		}
+		if outFile != "" && outFile != "-" {
+			if err := os.WriteFile(outFile, converted, 0o644); err != nil {
+				fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+				return
+			}
+			return
+		}
+		_, _ = cmd.OutOrStdout().Write(converted)
+	},
 }
 
 // progress renders a single-line spinner with the current scan status.

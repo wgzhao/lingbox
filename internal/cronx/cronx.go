@@ -40,9 +40,22 @@ type field struct {
 	min    int
 	max    int
 	values map[int]bool
+
+	// Quartz day-of-month / day-of-week modifiers.
+	lastDOM       bool // "L" or "L-offset" in day-of-month
+	lastDOMOffset int  // >= 0, days before last day of month
+	nearestWDay   int  // > 0, "nW" nearest weekday to day n of month
+	lastDOW       int  // >= 0 (0=Sun..6=Sat) when hasLastDOW is true ("5L" / "FRIL")
+	hasLastDOW    bool
+	nthDOW        int // 0=Sun..6=Sat when nthDOWOrd > 0 ("MON#1" / "5#3")
+	nthDOWOrd     int // 1..5
 }
 
 func (f *field) has(v int) bool { return f.values[v] }
+
+func (f *field) isSpecial() bool {
+	return f.lastDOM || f.nearestWDay > 0 || f.hasLastDOW || f.nthDOWOrd > 0
+}
 
 func (f *field) list() []int {
 	out := make([]int, 0, len(f.values))
@@ -57,6 +70,7 @@ func (f *field) list() []int {
 type Schedule struct {
 	Expr    string
 	Seconds bool
+	HasYear bool
 
 	loc    *time.Location
 	second *field
@@ -65,10 +79,12 @@ type Schedule struct {
 	dom    *field
 	month  *field
 	dow    *field
+	year   *field
 }
 
 // Parse accepts a standard 5-field expression, a 6-field expression with a
-// leading seconds field, or an @macro.
+// leading seconds field, a 7-field Quartz expression (seconds + year), or an
+// @macro. Quartz day modifiers (L, L-n, nW, dowL, dow#n) are supported.
 func Parse(expr string, loc *time.Location) (*Schedule, error) {
 	raw := strings.TrimSpace(expr)
 	if raw == "" {
@@ -83,14 +99,19 @@ func Parse(expr string, loc *time.Location) (*Schedule, error) {
 	}
 
 	parts := strings.Fields(raw)
-	if len(parts) != 5 && len(parts) != 6 {
-		return nil, fmt.Errorf("expected 5 or 6 fields, got %d", len(parts))
+	if len(parts) != 5 && len(parts) != 6 && len(parts) != 7 {
+		return nil, fmt.Errorf("expected 5, 6, or 7 fields, got %d", len(parts))
 	}
 	if loc == nil {
 		loc = time.Local
 	}
 
-	s := &Schedule{Expr: expr, Seconds: len(parts) == 6, loc: loc}
+	s := &Schedule{
+		Expr:    expr,
+		Seconds: len(parts) >= 6,
+		HasYear: len(parts) == 7,
+		loc:     loc,
+	}
 	var err error
 	if s.Seconds {
 		s.second, err = parseField(parts[0], "second", 0, 59, nil, false)
@@ -119,6 +140,12 @@ func Parse(expr string, loc *time.Location) (*Schedule, error) {
 			return nil, err
 		}
 	}
+	if s.HasYear {
+		s.year, err = parseField(parts[5], "year", 1970, 2099, nil, false)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
 }
 
@@ -128,6 +155,10 @@ func parseField(raw, label string, min, max int, names map[string]int, allowQues
 			return nil, fmt.Errorf("%s: ? is only allowed for day fields", label)
 		}
 		raw = "*"
+	}
+
+	if special, ok, err := parseQuartzField(raw, label, min, max, names); ok || err != nil {
+		return special, err
 	}
 
 	f := &field{
@@ -242,6 +273,10 @@ func (s *Schedule) Next(from time.Time, n int) ([]time.Time, error) {
 			return out, fmt.Errorf("no matching time within 5 years; check the day/month combination")
 		}
 
+		if s.HasYear && !s.year.has(t.Year()) {
+			t = time.Date(t.Year()+1, 1, 1, 0, 0, 0, 0, s.loc)
+			continue
+		}
 		if !s.month.has(int(t.Month())) {
 			t = time.Date(t.Year(), t.Month()+1, 1, 0, 0, 0, 0, s.loc)
 			continue
@@ -274,8 +309,8 @@ func (s *Schedule) Next(from time.Time, n int) ([]time.Time, error) {
 }
 
 func (s *Schedule) dayMatches(t time.Time) bool {
-	domOK := s.dom.has(t.Day())
-	dowOK := s.dow.has(int(t.Weekday()))
+	domOK := matchDOM(s.dom, t)
+	dowOK := matchDOW(s.dow, t)
 	if !s.dom.star && !s.dow.star {
 		return domOK || dowOK
 	}
@@ -295,10 +330,16 @@ func (s *Schedule) Explain() []string {
 		"Month       : "+describe(s.month, "month", monthLabels),
 		"Day of week : "+describe(s.dow, "weekday", dowLabels),
 	)
+	if s.HasYear {
+		lines = append(lines, "Year        : "+describe(s.year, "year", nil))
+	}
 	return lines
 }
 
 func describe(f *field, kind string, labels []string) string {
+	if f.isSpecial() {
+		return describeQuartz(f)
+	}
 	if f.star {
 		switch kind {
 		case "day", "weekday":

@@ -28,8 +28,14 @@ func Parse(format string, input []byte) (interface{}, error) {
 		return normalize(data), nil
 	case "csv":
 		return parseCSV(input)
+	case "toml":
+		return parseTOML(input)
+	case "ini":
+		return parseINI(input)
+	case "env", "dotenv":
+		return parseEnv(input)
 	default:
-		return nil, fmt.Errorf("unsupported input format %q (supported: json, yaml, csv)", format)
+		return nil, fmt.Errorf("unsupported input format %q (supported: json, yaml, csv, toml, ini, env)", format)
 	}
 }
 
@@ -59,8 +65,14 @@ func Render(format string, data interface{}) ([]byte, error) {
 		return renderCSV(data)
 	case "markdown":
 		return renderMarkdown(data)
+	case "toml":
+		return renderTOML(data)
+	case "ini":
+		return renderINI(data)
+	case "env", "dotenv":
+		return renderEnv(data)
 	default:
-		return nil, fmt.Errorf("unsupported output format %q (supported: json, yaml, csv, markdown)", format)
+		return nil, fmt.Errorf("unsupported output format %q (supported: json, yaml, csv, markdown, toml, ini, env)", format)
 	}
 }
 
