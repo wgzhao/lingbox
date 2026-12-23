@@ -48,14 +48,14 @@ For Homebrew or source installs, run `lingbox shell install` once to add the
 
 ## Features
 
+- **Network & Ops**: TCP ping & HTTP timing breakdown (`probe`), pure-Go DNS/DoH & multi-resolver compare (`dns`), HTTP load tester (`httpbench`), cross-platform listening ports (`ports`), SSL batch expiry check & TLS scan (`ssl`), IPv4/IPv6 CIDR tools (`ipcalc`), offline IP geolocation (`ipgeo`), temp HTTP/HTTPS server with upload & webhook echo (`webserver`), Cron with Quartz & overlap checks (`cron`)
+- **Logs, Configs & Text**: JSON/logfmt log colorizer & stats (`logview`), semantic diff for JSON/YAML/TOML/INI/`.env` (`sdiff`), enhanced `envsubst` & secret-masked `.env` tools (`envtmpl`), 7-format converter (`convert`), JSON format/verify/get (`json`), text transforms & DBF reader
+- **Terminal & SSH Productivity**: Cross-platform & SSH OSC 52 clipboard copy (`copy`), inline terminal images (`imgcat`), QR code generation & decoding (`qrcode`/`qrdecode`)
 - **Encoding & Security**: URL, Base64, Unicode, Hash/HMAC (including SM3), JWT verification, TOTP/HOTP, BCrypt
-- **Formats & Text**: JSON/YAML/CSV/Markdown conversion, JSON format & verify, case/escape/width transforms, DBF reading
-- **Network & Ops**: IPv4 subnet calculator, offline IP geolocation (qqwry), SSL cert & TLS scan, temp HTTP server (with upload & QR), Cron
-- **Terminal & Media**: Cross-platform & SSH OSC 52 clipboard copy, inline terminal images (iTerm2/Kitty), QR code generation & decoding
 - **Chinese Offline Data**: Lunar calendar/solar terms/sexagenary cycle, ID card check & generate, license plate lookup, Chinese numerals & RMB uppercase
 - **Generators & Calculators**: Secure passwords, UUIDs (v1/v4/v7), date & timestamp tools, base & color conversion, BMI
 
-See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 29 functional subcommands and `lb*` aliases.
+See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 36 functional subcommands and `lb*` aliases.
 
 ## Requirements
 
@@ -106,7 +106,7 @@ The contract is launcher-independent; uTools and Raycast adapters can reuse
 
 ## Highlights
 
-Full flags and examples for all 29 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
+Full flags and examples for all 36 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
 
 ### Clipboard Copy over SSH (`copy` / `lbcp`)
 
@@ -118,39 +118,50 @@ lbcp ~/.ssh/id_ed25519.pub
 pwd | lbcp -t
 ```
 
-### Temporary HTTP Server & Upload (`webserver` / `lbws`)
+### Zero-Dep Network Troubleshooting (`probe` / `dns` / `httpbench` / `ports`)
 
-Read-only `python3 -m http.server` compatibility by default; add `-u/--upload` for browser drag-and-drop, `curl -F`, and `curl -T` streaming uploads, and `--qr` for a crisp 1:1 terminal QR code with smart LAN IP selection:
+Diagnose connectivity inside minimal containers or jumpboxes without `nc`, `dig`, `curl`, `hey`, or `ss`:
+
+```bash
+lbprobe https://example.com              # HTTP/HTTPS timing breakdown (DNS/TCP/TLS/TTFB)
+lbprobe example.com -p 22,80,443,6379    # concurrent multi-port scan
+lbdns example.com --compare              # compare AliDNS/DNSPod/114/Cloudflare/Google
+lbbench https://example.com -n 200 -c 20 # lightweight load test (QPS + P95/P99 + histogram)
+lbports 8080                             # cross-platform lookup for port 8080 owner
+```
+
+### Structured Log Viewer & Semantic Config Diff (`logview` / `sdiff` / `envtmpl`)
+
+```bash
+kubectl logs -f deploy/api | lblog --level warn   # live JSON/logfmt colorized filtering
+lblog app.log --stats                             # level, HTTP status & top error summary
+lbsdiff prod.yaml staging.yaml                    # semantic diff (ignores key order & comments)
+lbenv render config.tmpl.yaml -e .env --strict    # enhanced envsubst with defaults & validation
+```
+
+### Temporary HTTP/HTTPS Server, Upload & Webhook Echo (`webserver` / `lbws`)
+
+Read-only `python3 -m http.server` compatibility by default; add `-u/--upload` for browser drag-and-drop and `curl -F/-T` uploads, `--qr` for a crisp 1:1 terminal QR code, `--echo` for webhook request inspection, and `--tls` / `--auth` for ephemeral HTTPS and Basic Auth:
 
 ```bash
 lbws -u --qr
-curl -T report.tar.gz http://127.0.0.1:8000/
+lbws --echo --echo-status 200 9000
+lbws --tls --auth admin:secret 8443
 ```
 
-### Terminal Image Display (`imgcat` / `lbimg`)
-
-Lossless OSC 1337 by default, with Kitty native, ANSI `halfblock`, and grayscale `ascii` fallbacks plus interactive multi-image browsing:
+### SSL Batch Expiry Check & TLS Host Scanning (`ssl` / `lbssl`)
 
 ```bash
-lbimg photo.jpg
-lbimg photo.jpg -r halfblock -w 60
-cat photo.png | lbimg
+lbssl check -f domains.txt --warn-days 30   # concurrent expiry check (exits 1 on alert)
+lbssl match server.crt server.key           # verify cert & private key match
+lbssl host www.baidu.com                    # scan TLS protocols & cipher ratings
 ```
 
-### Offline IP Geolocation (`ipgeo` / `lbip`)
-
-Pure-Go `qqwry.ipdb` parser supporting both IPv4 and IPv6 (auto-downloaded on first use):
+### Terminal Image Display & Offline IP Geolocation (`imgcat` / `ipgeo`)
 
 ```bash
-lbip 8.8.8.8
-lbip 2400:3200::1
-```
-
-### SSL Certificates & TLS Host Scanning (`ssl` / `lbssl`)
-
-```bash
-lbssl cert server.crt
-lbssl host www.baidu.com
+lbimg photo.jpg                  # OSC 1337 / Kitty inline images with halfblock / ascii fallback
+lbip 8.8.8.8 2400:3200::1        # pure-Go qqwry.ipdb lookup for IPv4 & IPv6
 ```
 
 ### Chinese Offline Data (`idcard` / `date lunar` / `cnnum` / `plate`)
@@ -164,7 +175,7 @@ lbplate 湘A
 
 ## Shell Integration
 
-`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 29
+`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 36
 functional subcommands (such as `lbcp`, `lbws`, `lbip`, `lbqr`), and loads tab
 completion in your login shell's startup file (`~/.bashrc`, `~/.zshrc`, or
 `~/.config/fish/config.fish`). The install script runs this automatically; for
