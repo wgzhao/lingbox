@@ -247,6 +247,7 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `date` | `lbdate` | Date, timestamp & lunar calendar | `lbdate lunar 2025-01-29` |
 | `dbf` | `lbdbf` | dBase/FoxPro table reader | `lbdbf view 客户.dbf` |
 | `dns` | `lbdns` | Pure-Go DNS/DoH lookup & resolver compare | `lbdns example.com --compare` |
+| `envtmpl` | `lbenv` | Template expansion, `.env` diff & masked show | `lbenv show -g DB_` |
 | `hash` | `lbhash` | Hash/HMAC (md5, sha*, sm3, crc32) | `lbhash -a sha256 abc` |
 | `httpbench` | `lbbench` | Lightweight concurrent HTTP/HTTPS load tester | `lbbench https://example.com -n 100 -c 10` |
 | `idcard` | `lbid` | Chinese ID card validation & generation | `lbid validate 11010519491231002X` |
@@ -255,6 +256,7 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `ipgeo` | `lbip` | IPv4/IPv6 geolocation lookup (qqwry.ipdb) | `lbip 8.8.8.8` |
 | `json` | `lbjson` | JSON format & verify | `lbjson format data.json` |
 | `jwt` | `lbjwt` | JWT decode and verification | `lbjwt --secret s <token>` |
+| `logview` | `lblog` | JSON/logfmt log colorizer, filter & stats | `tail -f app.log \| lblog --level warn` |
 | `otp` | `lbotp` | TOTP/HOTP generation | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | Password generator | `lbpwd -l 24 -c 5` |
 | `plate` | `lbplate` | License plate lookup | `lbplate 湘` |
@@ -262,6 +264,7 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `probe` | `lbprobe` | TCP ping, port scan & HTTP timing breakdown | `lbprobe https://example.com` |
 | `qrcode` | `lbqr` | QR code generation | `lbqr 'text' -o qr.png` |
 | `qrdecode` | `lbqrd` | QR code decoding | `lbqrd qr.png` |
+| `sdiff` | `lbsdiff` | Semantic diff for JSON/YAML/TOML/INI/`.env` | `lbsdiff prod.yaml staging.yaml` |
 | `ssl` | `lbssl` | SSL certificate inspection & TLS scan | `lbssl host www.baidu.com` |
 | `text` | `lbtxt` | Text case/escape/stats | `lbtxt snake 'Hello World'` |
 | `unicode` | `lbuni` | Unicode encoder/decoder | `lbuni -e '你好'` |
