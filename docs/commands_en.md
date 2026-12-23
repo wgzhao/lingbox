@@ -742,3 +742,82 @@ Any standard IPIP.net `.ipdb` database file can also be passed via `--db`.
 # Use a custom .ipdb database file
 ./lingbox ipgeo --db /path/to/qqwry.ipdb 8.8.8.8
 ```
+
+## Network Connectivity Probe (probe / tcping)
+
+Combines TCP ping (`tcping`), concurrent multi-port scanning, and
+`httpstat`-style HTTP/HTTPS connection timing breakdown without needing `nc`,
+`telnet`, or `curl`. Supports `--json`.
+
+```bash
+# TCP ping (defaults to 4 probes; reports min/avg/p95/max RTT and loss)
+./lingbox probe example.com:443 -c 5 -i 500ms
+
+# Concurrent multi-port scan (comma-separated ports and inclusive ranges)
+./lingbox probe example.com -p 22,80,443,3306,6379,8000-8005
+
+# HTTP/HTTPS timing breakdown (DNS / TCP / TLS / TTFB / Transfer / Total)
+./lingbox probe https://example.com
+./lingbox probe https://api.example.com/health -H "Authorization: Bearer tok" -k --json
+```
+
+## DNS Lookup & Multi-Resolver Compare (dns / dig)
+
+Pure-Go RFC 1035 DNS client (no `dig`/`nslookup` required) over UDP, TCP, and
+DNS-over-HTTPS (DoH). Supports A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, SRV, and
+CAA records, plus concurrent comparison across public resolvers to spot
+propagation delays or split-horizon differences.
+
+```bash
+# Basic queries (supports dig-style @server and positional record type)
+./lingbox dns example.com
+./lingbox dns example.com AAAA
+./lingbox dns @8.8.8.8 example.com MX
+
+# Reverse DNS lookup (auto-converts IPv4/IPv6 to in-addr.arpa / ip6.arpa)
+./lingbox dns -t PTR 8.8.8.8
+
+# Query over DoH (presets: ali, cloudflare, google, quad9; or custom https:// URL)
+./lingbox dns example.com --doh cloudflare
+
+# Compare across AliDNS, DNSPod, 114DNS, Cloudflare, and Google concurrently
+./lingbox dns example.com --compare
+./lingbox dns example.com AAAA --compare --json
+```
+
+## Lightweight HTTP Load Tester (httpbench / bench)
+
+Concurrent HTTP/HTTPS benchmark reporting QPS, status code distribution,
+P50/P90/P95/P99 latencies, and an ASCII latency histogram. Supports fixed
+request count (`-n`) or duration (`-z`).
+
+```bash
+# 200 requests with 20 concurrent workers
+./lingbox httpbench https://example.com -n 200 -c 20
+
+# Run for a fixed 10-second duration
+./lingbox httpbench http://127.0.0.1:8080/health -z 10s -c 16
+
+# POST JSON with insecure TLS and JSON report output
+./lingbox httpbench https://api.example.com/v1/echo -X POST \
+  -H "Content-Type: application/json" -d '{"ok":true}' -k -n 50 --json
+```
+
+## Local Listening Ports (ports)
+
+Cross-platform view of local listening TCP/UDP ports, bound addresses, PIDs,
+and process names. Reads `/proc/net/*` directly on Linux (no `ss`/`netstat`/
+`lsof` needed in minimal containers), uses `lsof` on macOS, and `netstat`/
+`tasklist` on Windows.
+
+```bash
+# List all listening ports
+./lingbox ports
+
+# Check which process is listening on port 8080
+./lingbox ports 8080
+
+# Filter by process name or protocol
+./lingbox ports -p nginx
+./lingbox ports --tcp --json
+```
