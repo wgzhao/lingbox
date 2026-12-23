@@ -167,23 +167,30 @@ cat qrcode.png | ./lingbox qrdecode
 
 ## Format Conversion (convert)
 
-Convert between JSON, YAML, CSV, and Markdown with a pandoc-style `-i`/`-o`/`-t`
-interface. The input format is read from the `-i` file extension (or detected
-from stdin); the target format comes from `-t`, or is guessed from the `-o`
-extension when `-t` is omitted.
+Convert between JSON, YAML, TOML, INI, `.env`, CSV, and Markdown with a
+pandoc-style `-i`/`-o`/`-f`/`-t` interface. The input format is taken from `-f`
+or the `-i` file extension (or auto-detected from stdin when `-f` is omitted);
+the target format comes from `-t`, or is guessed from the `-o` extension.
 
-Input formats: `json`, `yaml`/`yml`, `csv`. Output formats: `json`, `yaml`,
-`csv`, `markdown`.
+Input formats: `json`, `yaml`/`yml`, `toml`, `ini`, `env`, `csv`. Output
+formats: `json`, `yaml`, `toml`, `ini`, `env`, `csv`, `markdown`.
 
 CSV output requires an array of objects (first row = header) or an array of
 scalar values. Markdown output also accepts a scalar array (bullet list) and a
 top-level object (key/value table). Nested objects and arrays inside cells are
 encoded as compact JSON strings. CSV input uses the first row as the header;
-cells stay strings (no type inference).
+cells stay strings (no type inference). `.env` files (`.env`, `.env.*`) are
+recognized automatically, and nested objects are flattened with `_` when
+rendering to `env`.
 
 ```bash
 # Convert JSON to YAML (target format guessed from -o extension)
 ./lingbox convert -i data.json -o data.yaml
+
+# Convert between TOML, INI, and .env
+./lingbox convert -i config.toml -t json
+./lingbox convert -i .env -t yaml
+./lingbox convert -i app.ini -o app.toml
 
 # CSV to Markdown
 ./lingbox convert -i data.csv -t markdown
@@ -191,8 +198,9 @@ cells stay strings (no type inference).
 # JSON to CSV
 ./lingbox convert -i data.json -o data.csv
 
-# From stdin (format auto-detected: JSON, then YAML, then CSV)
+# From stdin (auto-detected, or specify -f explicitly)
 cat data.json | ./lingbox convert -t yaml
+cat .env | ./lingbox convert -f env -t json
 curl -s https://api.example.com/data | ./lingbox convert -o out.yaml
 
 # Markdown table output
@@ -212,6 +220,12 @@ cat data.json | ./lingbox json format --sort-keys --compact
 # Validate JSON syntax (exits 1 on failure with line/column)
 ./lingbox json verify data.json
 cat data.json | ./lingbox json verify -q   # silent on success
+
+# Lightweight path extraction (jq-like syntax; exits 1 if not found)
+cat pod.json | ./lingbox json get .metadata.name -r
+./lingbox json get '.items[].metadata.name' pods.json -c
+./lingbox json get '.items[-1].id' data.json -r
+./lingbox json get '.metadata.labels["app.kubernetes.io/name"]' pod.json -r
 ```
 
 ## Date & Timestamp (date)
@@ -258,19 +272,34 @@ Supported year range: 1900–2100.
 
 ## Cron Expressions (cron)
 
+Accepts standard 5-field expressions, 6-field expressions with a leading
+seconds field, 7-field Quartz expressions with a trailing year, common `@`
+macros, and Quartz day modifiers (`L`, `L-n`, `nW`, `dowL`, `dow#n`).
+
 ```bash
 # Explain the expression and list the next 5 runs
 ./lingbox cron '*/5 * * * *'
 ./lingbox cron '0 9 * * MON-FRI' -n 10
 
-# Six-field expressions include a seconds field
+# Six-field (seconds) and seven-field Quartz (seconds + year) expressions
 ./lingbox cron '30 * * * * *'
+./lingbox cron '0 0 12 * * ? 2027'
+
+# Quartz day modifiers (last day, nearest weekday, last/nth weekday of month)
+./lingbox cron '0 0 L * *' -n 3
+./lingbox cron '0 9 15W * ?' -n 3
+./lingbox cron '0 10 ? * MON#3' -n 3
 
 # Macros work too
 ./lingbox cron '@daily'
 
 # Deterministic output for scheduling checks
 ./lingbox cron '0 0 1 * *' --from 2026-01-01T00:00:00Z --tz UTC -n 3
+
+# Detect colliding trigger times across multiple cron expressions
+./lingbox cron overlap '*/15 * * * *' '*/20 * * * *' --window 24h
+./lingbox cron overlap '0 * * * *' '1 * * * *' --within 2m --window 12h
+./lingbox cron overlap '0 2 * * *' '0 2 * * 0' --window 14d --json
 ```
 
 ## Unicode Encoding/Decoding
@@ -488,6 +517,44 @@ Notes: SSL 3.0 cannot be probed (Go's TLS client does not implement it), and
 TLS 1.3 cipher suites are not individually negotiable, so they are reported
 as a group.
 
+### Batch certificate expiry check (ssl check)
+
+Check multiple hosts concurrently and report each certificate's expiry date,
+remaining days, and trust status, sorted by urgency. Exits with status `1` if
+any host fails, is expired, or expires within `--warn-days` (default 30), making
+it ready for CI or cron alerting.
+
+```bash
+# Check multiple domains
+./lingbox ssl check example.com github.com:443
+
+# Read hosts from a file (one per line, # comments ignored; -f - for stdin)
+./lingbox ssl check -f domains.txt --warn-days 15 -c 20
+cat domains.txt | ./lingbox ssl check -f - --json
+```
+
+### Matching a certificate and private key (ssl match)
+
+Compare the public key in a PEM/DER certificate against a PEM/DER private key
+(PKCS#8, PKCS#1 RSA, SEC1 EC, or Ed25519) and print both SPKI SHA-256
+fingerprints. Exits with status `1` on mismatch.
+
+```bash
+./lingbox ssl match server.crt server.key
+./lingbox ssl match fullchain.pem privkey.pem --json
+```
+
+### Converting between PEM and DER (ssl convert)
+
+Convert X.509 certificates between PEM and DER formats (`-t pem|der`, or
+inferred from `-o`).
+
+```bash
+./lingbox ssl convert cert.pem -o cert.der
+./lingbox ssl convert cert.der -t pem
+cat cert.der | ./lingbox ssl convert -t pem -o cert.pem
+```
+
 ## License Plate Lookup (plate)
 
 Query Chinese license plate codes by province or municipality. The argument
@@ -510,25 +577,24 @@ name without its administrative suffix (湖南).
 ./lingbox plate | grep 湘
 ```
 
-## IPv4 Subnet Calculator (ipcalc)
+## IPv4/IPv6 Subnet Calculator & CIDR Tools (ipcalc)
 
-Port of [Krischan Jodies' ipcalc](http://jodies.de/ipcalc) (v0.41). Takes an
-IP address and netmask and calculates the resulting broadcast, network, Cisco
-wildcard mask, and host range, presenting the results as easy-to-understand
-binary values. By giving a second netmask you can design sub- and supernetworks.
+IPv4 calculation is ported from [Krischan Jodies' ipcalc](http://jodies.de/ipcalc)
+(v0.41), computing network, broadcast, Cisco wildcard mask, host range, and
+binary breakdown. Also supports IPv6 CIDR calculation, CIDR containment/overlap
+checks, and equal-sized subnet splitting (all with `--json` support).
 
 ```bash
-# Basic calculation (netmask defaults to /24 when omitted)
+# Basic calculation (defaults to /24 for IPv4 and /64 for IPv6)
 ./lingbox ipcalc 192.168.0.1/24
+./lingbox ipcalc 2001:db8::1/64
 
 # Dotted or wildcard (inverse) netmasks are recognized
 ./lingbox ipcalc 192.168.0.1/255.255.128.0
 ./lingbox ipcalc 192.168.0.1 0.0.63.255
 
-# Subnets after transition (second netmask > first)
+# Subnets (second netmask > first) and supernets (second netmask < first)
 ./lingbox ipcalc 192.168.0.1 255.255.255.0 255.255.255.128
-
-# Supernet (second netmask < first)
 ./lingbox ipcalc 10.0.0.1 255.255.255.0 255.255.0.0
 
 # Deaggregate an address range into CIDR blocks
@@ -537,6 +603,17 @@ binary values. By giving a second netmask you can design sub- and supernetworks.
 
 # Split a network into subnets sized for the given host counts
 ./lingbox ipcalc 10.0.0.0/24 -s 100 50 25
+
+# Split an IPv4/IPv6 CIDR into equal-sized /N subnets (--limit defaults to 256)
+./lingbox ipcalc 10.0.0.0/24 --prefix 26
+./lingbox ipcalc 2001:db8::/48 --prefix 52 --limit 16
+
+# Check whether an IP or CIDR is contained in a parent CIDR (exits 1 if not)
+./lingbox ipcalc --contains 10.0.0.0/8 10.1.2.3
+./lingbox ipcalc --contains 2001:db8::/32 2001:db8:1::/48
+
+# Check whether two or more CIDRs overlap (exits 1 if overlaps are found)
+./lingbox ipcalc --overlap 10.0.0.0/16 10.0.1.0/24 192.168.0.0/16
 
 # Print the natural class bit-count mask only
 ./lingbox ipcalc -c 192.168.0.1   # -> 24
@@ -552,9 +629,11 @@ be disabled with `-n`. The original's two stray debug lines ("WILDCARD" and
 
 ## Temporary Web Server (webserver)
 
-Serve the current directory over HTTP with the same interface as
+Serve the current directory over HTTP/HTTPS with the same interface as
 `python3 -m http.server`: identical startup message, request log format,
-directory listings, and error pages.
+directory listings, and error pages — plus optional file uploads, webhook
+request inspection (`--echo`), ephemeral self-signed TLS (`--tls`), and HTTP
+Basic Authentication (`--auth`).
 
 ```bash
 # Serve ./ on port 8000 (default)
@@ -576,6 +655,13 @@ directory listings, and error pages.
 # Enable uploads and overwrite existing files instead of renaming
 ./lingbox webserver -u --overwrite -d /tmp/inbox 8080
 
+# Serve HTTPS with an ephemeral self-signed cert and Basic Auth
+./lingbox webserver --tls --auth admin:secret --qr 8443
+
+# Webhook / request inspection mode (dumps headers & body, echoes JSON)
+./lingbox webserver --echo 9000
+./lingbox webserver --echo --echo-status 502 --echo-delay 500ms 9000
+
 # Upload via curl
 curl -F "file=@report.tar.gz" http://127.0.0.1:8000/
 curl -T report.tar.gz http://127.0.0.1:8000/
@@ -586,8 +672,12 @@ paths, and directory listings. Path traversal attempts ("..") are blocked.
 With `-u/--upload`, files are streamed to a temporary file and renamed
 atomically; duplicate filenames are renamed (`foo (1).txt`) unless
 `--overwrite` is passed, and `/_upload` remains accessible even when
-`index.html` exists. Request logs go to stderr in python's format; Ctrl-C
-stops the server gracefully ("Keyboard interrupt received, exiting.").
+`index.html` exists. With `--tls`, an ephemeral ECDSA P-256 self-signed
+certificate is generated in memory with `localhost` and local/LAN IP SANs.
+With `--echo`, any method and path is accepted, JSON bodies are pretty-printed,
+and `--echo-status`/`--echo-delay` can simulate errors or latency. Request logs
+go to stderr in python's format; Ctrl-C stops the server gracefully ("Keyboard
+interrupt received, exiting.").
 
 ## DBF File Reading (dbf)
 
