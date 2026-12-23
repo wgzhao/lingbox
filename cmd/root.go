@@ -12,13 +12,14 @@ import (
 var version = "dev"
 
 // helpTemplate places the author and repository info right after the
-// command description, before the usage block.
+// root command description, before the usage block, without repeating
+// it on subcommands.
 const helpTemplate = `{{with (or .Long .Short)}}{{. | trimTrailingWhitespaces}}
 
-{{end}}Author: wgzhao
+{{end}}{{if not .HasParent}}Author: wgzhao
 Repository: https://github.com/wgzhao/lingbox
 
-{{if or .Runnable .HasSubCommands}}{{.UsageString}}{{end}}`
+{{end}}{{if or .Runnable .HasSubCommands}}{{.UsageString}}{{end}}`
 
 func init() {
 	rootCmd.SetHelpTemplate(helpTemplate)
