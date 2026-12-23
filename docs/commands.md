@@ -821,3 +821,63 @@ macOS 使用系统自带 `lsof`，Windows 使用 `netstat`/`tasklist`。
 ./lingbox ports -p nginx
 ./lingbox ports --tcp --json
 ```
+
+## 结构化日志查看与统计 (logview / logfmt / log)
+
+从 stdin 管道或文件读取 JSON / logfmt 日志，自动按级别着色、格式化时间戳、
+支持按最低日志级别（`--level`）、字段键值（`-f key=val` / `-f key!=val`）
+与关键字（`-g`）过滤，并可用 `--stats` 汇总级别计数、HTTP 状态码分布与
+Top 错误消息。
+
+```bash
+# 管道实时高亮查看 JSON / logfmt 日志
+kubectl logs -f deploy/api | ./lingbox logview
+tail -f app.log | ./lingbox logview --level warn
+
+# 按字段过滤（支持 = 与 !=）
+./lingbox logview app.log -f service=orders -f env!=dev
+
+# 统计日志级别、HTTP 状态码分布与高频错误
+./lingbox logview app.log --stats
+./lingbox logview app.log --stats --json
+```
+
+## 结构化配置语义对比 (sdiff)
+
+对 JSON、YAML、TOML、INI、`.env` 做语义 Diff，自动忽略键顺序、注释与空白
+格式差异，并支持跨格式比对（如 JSON vs YAML）。一致时退出码为 `0`，有差异
+时退出码为 `1`。
+
+```bash
+# 对比两个配置文件
+./lingbox sdiff prod.yaml staging.yaml
+./lingbox sdiff config.json config.yaml
+./lingbox sdiff .env.example .env
+
+# 静默模式（仅通过退出码判断）或 JSON 输出
+./lingbox sdiff -q a.toml b.toml
+./lingbox sdiff a.yaml b.yaml --json
+```
+
+## 环境变量模板与 .env 工具 (envtmpl / dotenv / envsubst)
+
+提供增强版模板变量替换、`.env` 文件差异比对与自动脱敏的环境变量查看：
+
+- `render`：支持 `$VAR`、`${VAR:-default}`、`${VAR-default}`、`${VAR:?err}`、
+  `${VAR?err}` 与 `$$` 转义；支持 `-e` 加载 `.env`、`-D KEY=VAL` 覆盖与 `--strict` 严格校验。
+- `diff`：对比两个 `.env` 文件的缺失键、多余键与变更值（敏感值默认脱敏，`--keys-only` 仅查键差异）。
+- `show`：按字母序输出当前进程环境变量或 `.env` 文件，自动对 `SECRET`/`TOKEN`/`PASSWORD`/`KEY` 等敏感键打码。
+
+```bash
+# 渲染模板（替代缺失的 envsubst，支持默认值与必填校验）
+./lingbox envtmpl render config.tmpl.yaml -e .env -o config.yaml
+cat deploy.yaml.tmpl | ./lingbox envtmpl render --strict -D TAG=v1.2.0
+
+# 对比 .env.example 与 .env（排查漏配环境变量）
+./lingbox envtmpl diff .env.example .env --keys-only
+
+# 脱敏打印环境变量（排查现场配置避免泄露密钥）
+./lingbox envtmpl show
+./lingbox envtmpl show -g DB_
+./lingbox envtmpl show .env --unmask
+```

@@ -821,3 +821,67 @@ and process names. Reads `/proc/net/*` directly on Linux (no `ss`/`netstat`/
 ./lingbox ports -p nginx
 ./lingbox ports --tcp --json
 ```
+
+## Structured Log Viewer & Stats (logview / logfmt / log)
+
+Read JSON or logfmt log streams from stdin or a file, colorize severity levels
+and timestamps, filter by minimum level (`--level`), structured fields
+(`-f key=val` / `-f key!=val`), or substring (`-g`), or summarize level counts,
+HTTP status codes, and top error messages with `--stats`.
+
+```bash
+# Live colorized log streaming
+kubectl logs -f deploy/api | ./lingbox logview
+tail -f app.log | ./lingbox logview --level warn
+
+# Filter by structured fields (= and !=)
+./lingbox logview app.log -f service=orders -f env!=dev
+
+# Summarize levels, HTTP status codes, and top errors
+./lingbox logview app.log --stats
+./lingbox logview app.log --stats --json
+```
+
+## Semantic Config Diff (sdiff)
+
+Compare two JSON, YAML, TOML, INI, or `.env` files semantically — ignoring key
+order, comments, and whitespace — even across formats (e.g. JSON vs YAML).
+Exits `0` when identical and `1` when differences exist.
+
+```bash
+# Compare structured config files
+./lingbox sdiff prod.yaml staging.yaml
+./lingbox sdiff config.json config.yaml
+./lingbox sdiff .env.example .env
+
+# Quiet exit-code check or JSON output
+./lingbox sdiff -q a.toml b.toml
+./lingbox sdiff a.yaml b.yaml --json
+```
+
+## Environment Templates & .env Utilities (envtmpl / dotenv / envsubst)
+
+Enhanced `envsubst` replacement, `.env` diffing, and secret-masked environment
+inspection:
+
+- `render`: expands `$VAR`, `${VAR:-default}`, `${VAR-default}`, `${VAR:?err}`,
+  `${VAR?err}`, and `$$`; supports `-e` `.env` files, `-D KEY=VAL` overrides,
+  and `--strict` validation.
+- `diff`: compares two `.env` files for missing, extra, and changed keys
+  (masks sensitive values by default; `--keys-only` checks key parity only).
+- `show`: prints process or `.env` variables sorted by key with automatic
+  masking for `SECRET`/`TOKEN`/`PASSWORD`/`KEY`/etc.
+
+```bash
+# Render config templates with defaults and required checks
+./lingbox envtmpl render config.tmpl.yaml -e .env -o config.yaml
+cat deploy.yaml.tmpl | ./lingbox envtmpl render --strict -D TAG=v1.2.0
+
+# Compare .env.example against .env
+./lingbox envtmpl diff .env.example .env --keys-only
+
+# Inspect environment variables safely (secrets masked)
+./lingbox envtmpl show
+./lingbox envtmpl show -g DB_
+./lingbox envtmpl show .env --unmask
+```

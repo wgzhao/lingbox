@@ -48,13 +48,13 @@ Tab 补全（设置 `LINGBOX_NO_SHELL_SETUP=1` 可跳过）。
 ## 功能特性
 
 - **编解码与安全**：URL、Base64、Unicode、Hash/HMAC（含 SM3）、JWT 验签、TOTP/HOTP、BCrypt
-- **格式与文本**：JSON/YAML/TOML/INI/`.env`/CSV/Markdown 互转、JSON 格式化校验与路径提取、命名/转义/全半角转换、DBF 读取
+- **格式与文本**：JSON/YAML/TOML/INI/`.env`/CSV/Markdown 互转、JSON 格式化校验与路径提取、结构化语义对比（`sdiff`）、JSON/logfmt 日志高亮统计（`logview`）、模板渲染与 `.env` 工具（`envtmpl`）、命名/转义/全半角转换、DBF 读取
 - **网络与运维**：TCP/HTTP 拨测（`probe`）、纯 Go DNS/DoH 与多上游对比（`dns`）、轻量 HTTP 压测（`httpbench`）、本机监听端口查看（`ports`）、IPv4/IPv6 子网与 CIDR 工具、IP 归属地、SSL 证书巡检与 TLS 扫描、临时 Web 服务器（含上传/HTTPS/Webhook 抓包）、Cron（含 Quartz 与冲突检查）
 - **终端与图片**：跨平台与 SSH OSC 52 剪贴板复制、终端图片显示（iTerm2/Kitty）、二维码生成与解码
 - **中国本土数据**：农历/节气/干支、身份证校验与生成、车牌归属地、中文数字与人民币大写
 - **生成与日常计算**：安全密码、UUID（v1/v4/v7）、日期与时间戳、进制转换、颜色转换、BMI
 
-全部 33 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
+全部 36 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
 
 ## 环境要求
 
@@ -242,6 +242,7 @@ GitHub Actions 会自动：
 | `date` | `lbdate` | 日期、时间戳与农历计算 | `lbdate lunar 2025-01-29` |
 | `dbf` | `lbdbf` | dBase/FoxPro 表文件读取 | `lbdbf view 客户.dbf` |
 | `dns` | `lbdns` | 纯 Go DNS/DoH 查询与多上游对比 | `lbdns example.com --compare` |
+| `envtmpl` | `lbenv` | 模板变量渲染、`.env` 对比与脱敏查看 | `lbenv show -g DB_` |
 | `hash` | `lbhash` | 哈希/HMAC（md5/sha*/sm3/crc32） | `lbhash -a sha256 abc` |
 | `httpbench` | `lbbench` | 轻量并发 HTTP/HTTPS 压测 | `lbbench https://example.com -n 100 -c 10` |
 | `idcard` | `lbid` | 身份证校验与测试号生成 | `lbid validate 11010519491231002X` |
@@ -250,6 +251,7 @@ GitHub Actions 会自动：
 | `ipgeo` | `lbip` | IPv4/IPv6 归属地查询（qqwry.ipdb） | `lbip 8.8.8.8` |
 | `json` | `lbjson` | JSON 格式化与校验 | `lbjson format data.json` |
 | `jwt` | `lbjwt` | JWT 解析与验签 | `lbjwt --secret s <token>` |
+| `logview` | `lblog` | JSON/logfmt 日志高亮、过滤与统计 | `tail -f app.log \| lblog --level warn` |
 | `otp` | `lbotp` | TOTP/HOTP 验证码 | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | 随机密码生成 | `lbpwd -l 24 -c 5` |
 | `plate` | `lbplate` | 车牌归属地查询 | `lbplate 湘` |
@@ -257,6 +259,7 @@ GitHub Actions 会自动：
 | `probe` | `lbprobe` | TCP 拨测、端口扫描与 HTTP 耗时拆解 | `lbprobe https://example.com` |
 | `qrcode` | `lbqr` | 二维码生成 | `lbqr 'text' -o qr.png` |
 | `qrdecode` | `lbqrd` | 二维码解码 | `lbqrd qr.png` |
+| `sdiff` | `lbsdiff` | JSON/YAML/TOML/INI/`.env` 语义 Diff | `lbsdiff prod.yaml staging.yaml` |
 | `ssl` | `lbssl` | SSL 证书查看与 TLS 主机扫描 | `lbssl host www.baidu.com` |
 | `text` | `lbtxt` | 文本大小写/转义/统计 | `lbtxt snake 'Hello World'` |
 | `unicode` | `lbuni` | Unicode 编解码 | `lbuni -e '你好'` |
