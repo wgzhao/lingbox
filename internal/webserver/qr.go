@@ -35,10 +35,14 @@ func isVirtualInterface(name string) bool {
 }
 
 func formatURL(host string, port int) string {
+	return formatURLWithScheme("http", host, port)
+}
+
+func formatURLWithScheme(scheme, host string, port int) string {
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
-	return fmt.Sprintf("http://%s:%d/", host, port)
+	return fmt.Sprintf("%s://%s:%d/", scheme, host, port)
 }
 
 // accessURL builds the preferred reachable HTTP URL for display and QR output.
@@ -51,17 +55,21 @@ func accessURL(bind string, port int) string {
 // When bind is empty or a wildcard address ("0.0.0.0", "::"), it ranks local
 // IPv4 addresses using default-route lookup and virtual-interface filtering.
 func accessURLs(bind string, port int) (string, []string) {
+	return accessURLsWithScheme("http", bind, port)
+}
+
+func accessURLsWithScheme(scheme, bind string, port int) (string, []string) {
 	if bind != "" && bind != "0.0.0.0" && bind != "::" {
-		return formatURL(bind, port), nil
+		return formatURLWithScheme(scheme, bind, port), nil
 	}
 	ips := detectLANIPs()
 	if len(ips) == 0 {
-		return formatURL("127.0.0.1", port), nil
+		return formatURLWithScheme(scheme, "127.0.0.1", port), nil
 	}
-	primary := formatURL(ips[0], port)
+	primary := formatURLWithScheme(scheme, ips[0], port)
 	var others []string
 	for _, ip := range ips[1:] {
-		others = append(others, formatURL(ip, port))
+		others = append(others, formatURLWithScheme(scheme, ip, port))
 	}
 	return primary, others
 }

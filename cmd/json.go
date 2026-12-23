@@ -11,12 +11,13 @@ import (
 
 var jsonCmd = &cobra.Command{
 	Use:   "json",
-	Short: "JSON tools: format and verify",
-	Long: `JSON formatting and validation.
+	Short: "JSON tools: format, verify, and get",
+	Long: `JSON formatting, validation, and lightweight path extraction.
 
 Subcommands:
   format    Re-indent JSON
-  verify    Validate JSON syntax`,
+  verify    Validate JSON syntax
+  get       Extract values by dot/bracket path`,
 }
 
 var jsonFormatCmd = &cobra.Command{
@@ -88,13 +89,64 @@ Examples:
 	},
 }
 
+var jsonGetCmd = &cobra.Command{
+	Use:   "get <path> [file]",
+	Short: "Extract values by dot/bracket path",
+	Long: `Extract values from JSON using a lightweight jq-like path expression.
+
+Supported path syntax:
+  .a.b               Object field traversal (leading dot optional)
+  .items[0].name     Array indexing (negative indices count from end)
+  .items[].name      Wildcard projection across array elements ([*] also works)
+  .["a.b"].c         Quoted keys containing dots or spaces
+
+Exits with status 1 if the input is invalid or the path is not found.
+
+Examples:
+  cat pod.json | lingbox json get .metadata.name -r
+  lingbox json get '.items[].metadata.name' pods.json
+  lingbox json get '.items[-1].id' data.json -r`,
+	Args: cobra.RangeArgs(1, 2),
+	Run: func(cmd *cobra.Command, args []string) {
+		raw, _ := cmd.Flags().GetBool("raw")
+		compact, _ := cmd.Flags().GetBool("compact")
+		pathExpr := args[0]
+		var fileArgs []string
+		if len(args) == 2 {
+			fileArgs = args[1:]
+		}
+		input, err := readInput(fileArgs)
+		if err != nil {
+			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			os.Exit(1)
+			return
+		}
+		val, err := jsonx.Get(input, pathExpr)
+		if err != nil {
+			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			os.Exit(1)
+			return
+		}
+		out, err := jsonx.FormatValue(val, raw, compact)
+		if err != nil {
+			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+			os.Exit(1)
+			return
+		}
+		fmt.Fprintln(cmd.OutOrStdout(), string(out))
+	},
+}
+
 func init() {
 	jsonFormatCmd.Flags().IntP("indent", "i", 2, "Indentation width in spaces")
 	jsonFormatCmd.Flags().BoolP("sort-keys", "s", false, "Sort object keys alphabetically")
 	jsonFormatCmd.Flags().BoolP("compact", "c", false, "Output a single line")
 	jsonVerifyCmd.Flags().BoolP("quiet", "q", false, "Suppress the success message")
+	jsonGetCmd.Flags().BoolP("raw", "r", false, "Output raw strings without JSON quotes")
+	jsonGetCmd.Flags().BoolP("compact", "c", false, "Compact JSON output onto a single line")
 	jsonCmd.AddCommand(jsonFormatCmd)
 	jsonCmd.AddCommand(jsonVerifyCmd)
+	jsonCmd.AddCommand(jsonGetCmd)
 	rootCmd.AddCommand(jsonCmd)
 }
 

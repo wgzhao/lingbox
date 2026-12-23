@@ -12,14 +12,14 @@ import (
 
 var convertCmd = &cobra.Command{
 	Use:   "convert",
-	Short: "Convert between JSON, YAML, CSV, and Markdown",
-	Long: `Convert between JSON, YAML, CSV, and Markdown (pandoc-style
--i/-o interface). The input format is read from the -i file extension
-(or detected from stdin); the target format comes from -t, or is
-guessed from the -o file extension when -t is omitted.
+	Short: "Convert between JSON, YAML, TOML, INI, .env, CSV, and Markdown",
+	Long: `Convert between JSON, YAML, TOML, INI, .env, CSV, and Markdown
+(pandoc-style -i/-o interface). The input format is read from -f/--from,
+the -i file extension, or detected from stdin; the target format comes
+from -t, or is guessed from the -o file extension when -t is omitted.
 
-Input formats (from -i): json, yaml/yml, csv.
-Output formats (from -t or -o): json, yaml, csv, markdown.
+Input formats (-f or -i): json, yaml/yml, toml, ini, env, csv.
+Output formats (-t or -o): json, yaml, toml, ini, env, csv, markdown.
 
 CSV and Markdown output require an array of objects (header from their
 keys) or, for Markdown only, a scalar array (bullet list) or a
@@ -29,17 +29,20 @@ row as the header.
 
 Examples:
   lingbox convert -i data.json -o data.yaml
+  lingbox convert -i config.toml -t json
+  lingbox convert -i .env -t yaml
+  lingbox convert -i app.ini -o app.toml
   lingbox convert -i data.csv -t markdown
-  lingbox convert -i data.json -o out.md
-  cat data.json | lingbox convert -t yaml`,
+  cat .env | lingbox convert -f env -t json`,
 	Args: cobra.ExactArgs(0),
 	Run: func(cmd *cobra.Command, args []string) {
 		in, _ := cmd.Flags().GetString("input")
 		out, _ := cmd.Flags().GetString("output")
+		fromFlag, _ := cmd.Flags().GetString("from")
 		to, _ := cmd.Flags().GetString("to")
 
 		// Read input: -i file (or "-" for stdin), else stdin. The
-		// format comes from the extension, or detection for stdin.
+		// format comes from -f, the extension, or detection for stdin.
 		var input []byte
 		var from string
 		var err error
@@ -53,14 +56,22 @@ Examples:
 				fmt.Fprintln(cmd.OutOrStderr(), "Error: no input provided. Use -i to specify a file or pipe data in.")
 				return
 			}
-			from, err = convert.DetectInputFormat(input)
+			if fromFlag != "" {
+				from = strings.ToLower(strings.TrimSpace(fromFlag))
+			} else {
+				from, err = convert.DetectInputFormat(input)
+			}
 		} else {
 			input, err = os.ReadFile(in)
 			if err != nil {
 				fmt.Fprintf(cmd.OutOrStderr(), "Error: read file: %v\n", err)
 				return
 			}
-			from, err = formatFromSuffix(in)
+			if fromFlag != "" {
+				from = strings.ToLower(strings.TrimSpace(fromFlag))
+			} else {
+				from, err = formatFromSuffix(in)
+			}
 		}
 		if err != nil {
 			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
@@ -115,18 +126,29 @@ Examples:
 func init() {
 	convertCmd.Flags().StringP("input", "i", "", "Input file (default: stdin)")
 	convertCmd.Flags().StringP("output", "o", "", "Output file (default: stdout)")
-	convertCmd.Flags().StringP("to", "t", "", "Target format: json, yaml, csv, or markdown (default: guessed from -o)")
+	convertCmd.Flags().StringP("from", "f", "", "Input format: json, yaml, toml, ini, env, or csv (default: guessed from -i or detected)")
+	convertCmd.Flags().StringP("to", "t", "", "Target format: json, yaml, toml, ini, env, csv, or markdown (default: guessed from -o)")
 	rootCmd.AddCommand(convertCmd)
 }
 
 // formatFromSuffix guesses an input or output format from a file
-// extension.
+// extension or basename (e.g. .env, .env.production).
 func formatFromSuffix(path string) (string, error) {
+	base := strings.ToLower(filepath.Base(path))
+	if base == ".env" || strings.HasPrefix(base, ".env.") {
+		return "env", nil
+	}
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".json":
 		return "json", nil
 	case ".yaml", ".yml":
 		return "yaml", nil
+	case ".toml":
+		return "toml", nil
+	case ".ini", ".cfg", ".conf":
+		return "ini", nil
+	case ".env":
+		return "env", nil
 	case ".csv":
 		return "csv", nil
 	case ".md", ".markdown":

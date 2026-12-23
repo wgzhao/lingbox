@@ -5,6 +5,7 @@ package webserver
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -20,14 +21,19 @@ import (
 
 // Options configures Serve.
 type Options struct {
-	Dir       string    // directory to serve (default ".")
-	Bind      string    // bind address (default "" = all interfaces)
-	Port      int       // port (default 8000; 0 picks a free port)
-	Upload    bool      // allow file uploads (browser drag-and-drop, POST, PUT)
-	Overwrite bool      // overwrite existing files on upload instead of renaming
-	QR        bool      // print a terminal QR code for the reachable URL
-	Out       io.Writer // startup messages (default os.Stdout)
-	Err       io.Writer // request logs (default os.Stderr)
+	Dir        string        // directory to serve (default ".")
+	Bind       string        // bind address (default "" = all interfaces)
+	Port       int           // port (default 8000; 0 picks a free port)
+	Upload     bool          // allow file uploads (browser drag-and-drop, POST, PUT)
+	Overwrite  bool          // overwrite existing files on upload instead of renaming
+	QR         bool          // print a terminal QR code for the reachable URL
+	Echo       bool          // webhook/request inspection mode instead of file serving
+	EchoStatus int           // HTTP status returned in --echo mode (default 200)
+	EchoDelay  time.Duration // artificial response delay in --echo mode
+	TLS        bool          // serve over HTTPS with an ephemeral self-signed certificate
+	Auth       string        // optional HTTP Basic Auth credentials ("user:pass")
+	Out        io.Writer     // startup messages (default os.Stdout)
+	Err        io.Writer     // request logs (default os.Stderr)
 }
 
 // Serve starts the HTTP server and blocks until interrupted (Ctrl-C)
@@ -40,22 +46,47 @@ func Serve(o Options) error {
 		o.Err = os.Stderr
 	}
 
-	dir, err := filepath.Abs(o.Dir)
-	if err != nil {
-		return err
+	var handler http.Handler
+	if o.Echo {
+		handler = EchoHandler(EchoOptions{
+			Status: o.EchoStatus,
+			Delay:  o.EchoDelay,
+			Out:    o.Out,
+		})
+	} else {
+		dir, err := filepath.Abs(o.Dir)
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
+			return fmt.Errorf("directory must exist and be a directory: %s", o.Dir)
+		}
+		handler = HandlerWithOptions(dir, HandlerOptions{
+			Upload:    o.Upload,
+			Overwrite: o.Overwrite,
+			OnUpload: func(ev UploadEvent) {
+				fmt.Fprintf(o.Err, "Uploaded %s (%s) -> %s\n", ev.Filename, formatBytes(ev.Size), ev.Path)
+			},
+		})
 	}
-	info, err := os.Stat(dir)
-	if err != nil || !info.IsDir() {
-		return fmt.Errorf("directory must exist and be a directory: %s", o.Dir)
+	if o.Auth != "" {
+		var err error
+		handler, err = BasicAuth(handler, o.Auth)
+		if err != nil {
+			return err
+		}
 	}
 
-	handler := HandlerWithOptions(dir, HandlerOptions{
-		Upload:    o.Upload,
-		Overwrite: o.Overwrite,
-		OnUpload: func(ev UploadEvent) {
-			fmt.Fprintf(o.Err, "Uploaded %s (%s) -> %s\n", ev.Filename, formatBytes(ev.Size), ev.Path)
-		},
-	})
+	var tlsCfg *tls.Config
+	if o.TLS {
+		var err error
+		tlsCfg, err = generateSelfSignedTLS(o.Bind)
+		if err != nil {
+			return err
+		}
+	}
+
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(o.Bind, strconv.Itoa(o.Port)),
 		Handler:           logging(handler, o.Err),
@@ -66,12 +97,29 @@ func Serve(o Options) error {
 		return err
 	}
 	actualPort := ln.Addr().(*net.TCPAddr).Port
-	fmt.Fprintln(o.Out, serveMessage(o.Bind, actualPort))
-	if o.Upload {
+	scheme := "http"
+	if tlsCfg != nil {
+		scheme = "https"
+		ln = tls.NewListener(ln, tlsCfg)
+	}
+	fmt.Fprintln(o.Out, serveMessageScheme(scheme, o.Bind, actualPort))
+	if o.TLS {
+		fmt.Fprintln(o.Out, "TLS enabled with ephemeral self-signed certificate (use curl -k for testing)")
+	}
+	if o.Auth != "" {
+		fmt.Fprintln(o.Out, "HTTP Basic Auth enabled")
+	}
+	if o.Echo {
+		status := o.EchoStatus
+		if status < 100 || status > 599 {
+			status = http.StatusOK
+		}
+		fmt.Fprintf(o.Out, "Echo/webhook inspection mode enabled (status: %d, delay: %s)\n", status, o.EchoDelay)
+	} else if o.Upload {
 		fmt.Fprintf(o.Out, "Upload enabled (overwrite: %v) — browser drag & drop, POST -F file=@..., or PUT -T ...\n", o.Overwrite)
 	}
 	if o.QR {
-		primaryURL, otherURLs := accessURLs(o.Bind, actualPort)
+		primaryURL, otherURLs := accessURLsWithScheme(scheme, o.Bind, actualPort)
 		fmt.Fprintf(o.Out, "URL: %s\n", primaryURL)
 		if len(otherURLs) > 0 {
 			fmt.Fprintf(o.Out, "Other URLs: %s\n", strings.Join(otherURLs, ", "))
@@ -105,6 +153,10 @@ func Serve(o Options) error {
 //
 //	Serving HTTP on 127.0.0.1 port 8000 (http://127.0.0.1:8000/) ...
 func serveMessage(bind string, port int) string {
+	return serveMessageScheme("http", bind, port)
+}
+
+func serveMessageScheme(scheme, bind string, port int) string {
 	host := bind
 	if host == "" {
 		host = "0.0.0.0"
@@ -113,7 +165,8 @@ func serveMessage(bind string, port int) string {
 	if strings.Contains(host, ":") {
 		urlHost = "[" + host + "]"
 	}
-	return fmt.Sprintf("Serving HTTP on %s port %d (http://%s:%d/) ...", host, port, urlHost, port)
+	proto := strings.ToUpper(scheme)
+	return fmt.Sprintf("Serving %s on %s port %d (%s://%s:%d/) ...", proto, host, port, scheme, urlHost, port)
 }
 
 // logging wraps handler, writing Python http.server-style lines to w:

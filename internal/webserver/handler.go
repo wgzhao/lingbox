@@ -214,6 +214,7 @@ func mimeType(file string) string {
 // http.server responses table.
 var errorReasons = map[int]string{
 	http.StatusBadRequest:          "Bad request syntax or unsupported method",
+	http.StatusUnauthorized:        "Authentication required",
 	http.StatusForbidden:           "Access forbidden",
 	http.StatusNotFound:            "Nothing matches the given URI.",
 	http.StatusMethodNotAllowed:    "Specified method is invalid for this resource.",

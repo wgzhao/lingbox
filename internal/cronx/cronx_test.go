@@ -151,7 +151,7 @@ func TestExplain(t *testing.T) {
 
 func TestParseErrors(t *testing.T) {
 	for _, expr := range []string{
-		"", "* * *", "* * * * * * *",
+		"", "* * *", "* * * * * * * *",
 		"60 * * * *", "*/0 * * * *", "0 0 * * FUNDAY", "@bad",
 		"0 0 32 * *", "0 0 * 13 *", "*/x * * * *",
 	} {
