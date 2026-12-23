@@ -22,10 +22,8 @@ var probeCmd = &cobra.Command{
 
   1. HTTP/HTTPS timing breakdown (httpstat-style) when target starts with http:// or https://
   2. Multi-port TCP scan when -p/--ports is given (e.g. -p 80,443,3306,8000-8010)
-  3. TCP ping (tcping) when target is host:port (reports min/avg/p95/max RTT & loss)
-
-Examples:
-  lingbox probe example.com:443 -c 5
+  3. TCP ping (tcping) when target is host:port (reports min/avg/p95/max RTT & loss)`,
+	Example: `  lingbox probe example.com:443 -c 5
   lingbox probe example.com -p 22,80,443,3306,6379
   lingbox probe https://example.com
   lingbox probe https://api.example.com/health -H "Authorization: Bearer tok" --json`,

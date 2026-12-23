@@ -20,10 +20,8 @@ var httpbenchCmd = &cobra.Command{
 QPS, status code distribution, latency percentiles (P50/P90/P95/P99), and
 an ASCII latency histogram.
 
-Specify either a total request count (-n) or a fixed duration (-z).
-
-Examples:
-  lingbox httpbench https://example.com -n 200 -c 20
+Specify either a total request count (-n) or a fixed duration (-z).`,
+	Example: `  lingbox httpbench https://example.com -n 200 -c 20
   lingbox httpbench http://127.0.0.1:8080/health -z 10s -c 16
   lingbox httpbench https://api.example.com/v1/echo -X POST -H "Content-Type: application/json" -d '{"ok":true}' -n 50`,
 	Args: cobra.ExactArgs(1),

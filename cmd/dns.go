@@ -21,10 +21,8 @@ records over UDP, TCP, or DNS-over-HTTPS (DoH).
 
 With --compare, queries multiple public resolvers concurrently (AliDNS,
 DNSPod, 114DNS, Cloudflare, Google) to spot DNS propagation delays or
-split-horizon / hijacking differences.
-
-Examples:
-  lingbox dns example.com
+split-horizon / hijacking differences.`,
+	Example: `  lingbox dns example.com
   lingbox dns example.com AAAA
   lingbox dns @8.8.8.8 example.com MX
   lingbox dns -t PTR 8.8.8.8

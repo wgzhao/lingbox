@@ -17,10 +17,8 @@ var portsCmd = &cobra.Command{
 PID, and process name in a consistent cross-platform format.
 
 Uses /proc/net directly on Linux (no ss/netstat/lsof needed in containers),
-lsof on macOS, and netstat on Windows.
-
-Examples:
-  lingbox ports                  # list all listening ports
+lsof on macOS, and netstat on Windows.`,
+	Example: `  lingbox ports                  # list all listening ports
   lingbox ports 8080             # check what is listening on port 8080
   lingbox ports -p nginx         # filter by process name
   lingbox ports --tcp --json`,
