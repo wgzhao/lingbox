@@ -5,6 +5,7 @@ package envtmpl
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -18,11 +19,18 @@ type Lookup func(name string) (string, bool)
 // Supported syntax:
 //   - $$              literal '$'
 //   - $VAR / ${VAR}   variable value (errors when strict and unset)
-//   - ${VAR:-def}     def if VAR is unset or empty
-//   - ${VAR-def}      def if VAR is unset
+//   - ${VAR:-def}     def if VAR is unset or empty (recursively expanded)
+//   - ${VAR-def}      def if VAR is unset (recursively expanded)
 //   - ${VAR:?msg}     error with msg if VAR is unset or empty
 //   - ${VAR?msg}      error with msg if VAR is unset
 func Render(tmpl string, lookup Lookup, strict bool) (string, error) {
+	return renderDepth(tmpl, lookup, strict, 0)
+}
+
+func renderDepth(tmpl string, lookup Lookup, strict bool, depth int) (string, error) {
+	if depth > 16 {
+		return "", fmt.Errorf("variable expansion nesting too deep")
+	}
 	var b strings.Builder
 	b.Grow(len(tmpl))
 
@@ -49,7 +57,7 @@ func Render(tmpl string, lookup Lookup, strict bool) (string, error) {
 				return "", fmt.Errorf("unclosed '${' at offset %d", i)
 			}
 			expr := tmpl[i+2 : end]
-			val, err := evalBraceExpr(expr, lookup, strict)
+			val, err := evalBraceExpr(expr, lookup, strict, depth)
 			if err != nil {
 				return "", err
 			}
@@ -80,14 +88,39 @@ func Render(tmpl string, lookup Lookup, strict bool) (string, error) {
 	return b.String(), nil
 }
 
+// findClosingBrace finds the matching '}' for a '${' starting at start,
+// respecting nested '${...}' expressions and single/double quoted strings.
 func findClosingBrace(s string, start int) int {
 	depth := 1
+	inSingle, inDouble := false, false
 	for i := start; i < len(s); i++ {
-		if s[i] == '{' && i > 0 && s[i-1] == '$' {
-			depth++
+		c := s[i]
+		if inDouble {
+			if c == '\\' && i+1 < len(s) {
+				i++
+				continue
+			}
+			if c == '"' {
+				inDouble = false
+			}
 			continue
 		}
-		if s[i] == '}' {
+		if inSingle {
+			if c == '\'' {
+				inSingle = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inDouble = true
+		case '\'':
+			inSingle = true
+		case '{':
+			if i > 0 && s[i-1] == '$' {
+				depth++
+			}
+		case '}':
 			depth--
 			if depth == 0 {
 				return i
@@ -97,15 +130,14 @@ func findClosingBrace(s string, start int) int {
 	return -1
 }
 
-func evalBraceExpr(expr string, lookup Lookup, strict bool) (string, error) {
+func evalBraceExpr(expr string, lookup Lookup, strict bool, depth int) (string, error) {
 	if expr == "" {
 		return "", fmt.Errorf("empty variable expression '${}'")
 	}
-	// Find end of variable identifier.
-	j := 0
 	if !isIdentStart(expr[0]) {
 		return "", fmt.Errorf("invalid variable name in ${%s}", expr)
 	}
+	j := 0
 	for j < len(expr) && isIdentChar(expr[j]) {
 		j++
 	}
@@ -123,12 +155,12 @@ func evalBraceExpr(expr string, lookup Lookup, strict bool) (string, error) {
 	switch {
 	case strings.HasPrefix(rest, ":-"):
 		if !ok || val == "" {
-			return rest[2:], nil
+			return renderDepth(rest[2:], lookup, strict, depth+1)
 		}
 		return val, nil
 	case strings.HasPrefix(rest, "-"):
 		if !ok {
-			return rest[1:], nil
+			return renderDepth(rest[1:], lookup, strict, depth+1)
 		}
 		return val, nil
 	case strings.HasPrefix(rest, ":?"):
@@ -229,30 +261,74 @@ func Diff(left, right map[string]string) EnvDiff {
 	return d
 }
 
-var sensitiveTokens = []string{
-	"SECRET", "TOKEN", "PASS", "PASSWORD", "KEY", "CREDENTIAL",
-	"AUTH", "PRIVATE", "DSN", "COOKIE", "CERT", "SIGNATURE", "JWT",
+// nonSensitiveSuffixes / substrings avoid masking benign OS variables like
+// SSH_AUTH_SOCK or KEYBOARD_LAYOUT.
+var benignKeyPatterns = []string{
+	"KEYBOARD", "_SOCK", "_SOCKET",
+}
+
+var sensitiveKeyTokens = []string{
+	"SECRET", "TOKEN", "PASS", "PASSWORD", "CREDENTIAL", "PRIVATE",
+	"DSN", "COOKIE", "SIGNATURE", "JWT", "CONNECTION_STRING", "CONN_STR",
+	"AUTH", "CERT",
 }
 
 // IsSensitiveKey reports whether an environment variable name looks like a
 // secret or credential that should be masked by default.
 func IsSensitiveKey(key string) bool {
 	u := strings.ToUpper(key)
-	for _, tok := range sensitiveTokens {
+	for _, b := range benignKeyPatterns {
+		if strings.Contains(u, b) {
+			return false
+		}
+	}
+	for _, tok := range sensitiveKeyTokens {
 		if strings.Contains(u, tok) {
+			return true
+		}
+	}
+	// Match KEY as a word segment (API_KEY, ACCESS_KEY, KEY_ID, KEY) without
+	// matching unrelated words like KEYBOARD.
+	for _, seg := range strings.Split(u, "_") {
+		if seg == "KEY" || seg == "KEYS" || seg == "APIKEY" || seg == "PASSWD" || seg == "PWD" {
 			return true
 		}
 	}
 	return false
 }
 
-// MaskValue masks a value if its key looks sensitive.
+// MaskValue masks values whose key looks sensitive (fully replaced with "****"
+// to avoid revealing length or characters), and redacts embedded credentials
+// in URL values (e.g. DATABASE_URL=postgres://user:pass@host/db).
 func MaskValue(key, val string) string {
-	if !IsSensitiveKey(key) || val == "" {
-		return val
+	if val == "" {
+		return ""
 	}
-	if len(val) <= 6 {
+	if IsSensitiveKey(key) {
 		return "****"
 	}
-	return val[:2] + "****" + val[len(val)-2:]
+	if redacted, ok := redactURLCredentials(val); ok {
+		return redacted
+	}
+	return val
+}
+
+func redactURLCredentials(val string) (string, bool) {
+	if !strings.Contains(val, "://") || !strings.Contains(val, "@") {
+		return "", false
+	}
+	u, err := url.Parse(val)
+	if err != nil || u.User == nil {
+		return "", false
+	}
+	if _, hasPass := u.User.Password(); !hasPass && u.User.Username() == "" {
+		return "", false
+	}
+	// Replace userinfo cleanly with **** so no credentials leak.
+	schemeEnd := strings.Index(val, "://")
+	atIdx := strings.Index(val[schemeEnd+3:], "@")
+	if schemeEnd < 0 || atIdx < 0 {
+		return "", false
+	}
+	return val[:schemeEnd+3] + "****" + val[schemeEnd+3+atIdx:], true
 }

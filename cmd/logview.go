@@ -18,7 +18,8 @@ var logviewCmd = &cobra.Command{
 and timestamps, filter by severity or fields, or summarize log statistics
 (level counts, HTTP status codes, and top error messages).
 
-Plain unstructured lines are passed through unchanged unless filtered out.`,
+Plain unstructured lines are passed through unchanged (with terminal escape
+sequences sanitized unless --raw is specified).`,
 	Example: `  kubectl logs -f deploy/api | lingbox logview
   tail -f app.log | lingbox logview --level warn
   lingbox logview app.log -f service=orders -f env!=dev
@@ -36,8 +37,7 @@ Plain unstructured lines are passed through unchanged unless filtered out.`,
 
 		minLevel, err := logview.ParseLevel(levelStr)
 		if err != nil {
-			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
-			os.Exit(1)
+			reportLogviewError(cmd, asJSON, err)
 			return
 		}
 
@@ -45,8 +45,7 @@ Plain unstructured lines are passed through unchanged unless filtered out.`,
 		for _, spec := range fieldsRaw {
 			f, err := logview.ParseFieldFilter(spec)
 			if err != nil {
-				fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
-				os.Exit(1)
+				reportLogviewError(cmd, asJSON, err)
 				return
 			}
 			filters = append(filters, f)
@@ -56,8 +55,7 @@ Plain unstructured lines are passed through unchanged unless filtered out.`,
 		if len(args) == 1 {
 			f, err := os.Open(args[0])
 			if err != nil {
-				fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
-				os.Exit(1)
+				reportLogviewError(cmd, asJSON, err)
 				return
 			}
 			defer f.Close()
@@ -65,8 +63,7 @@ Plain unstructured lines are passed through unchanged unless filtered out.`,
 		} else {
 			stat, _ := os.Stdin.Stat()
 			if (stat.Mode() & os.ModeCharDevice) != 0 {
-				fmt.Fprintln(cmd.OutOrStderr(), "Error: no input provided; pipe logs to stdin or pass a file path")
-				os.Exit(1)
+				reportLogviewError(cmd, asJSON, fmt.Errorf("no input provided; pipe logs to stdin or pass a file path"))
 				return
 			}
 			r = os.Stdin
@@ -79,11 +76,11 @@ Plain unstructured lines are passed through unchanged unless filtered out.`,
 			Grep:     grepStr,
 			Color:    useColor,
 			Stats:    statsMode,
-			RawJSON:  rawMode,
+			Raw:      rawMode,
+			JSONOut:  asJSON && !statsMode,
 		})
 		if err != nil {
-			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
-			os.Exit(1)
+			reportLogviewError(cmd, asJSON, err)
 			return
 		}
 
@@ -98,6 +95,15 @@ Plain unstructured lines are passed through unchanged unless filtered out.`,
 	},
 }
 
+func reportLogviewError(cmd *cobra.Command, asJSON bool, err error) {
+	if asJSON {
+		_ = writeErrorResult(cmd.OutOrStdout(), "logview", err)
+		return
+	}
+	fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+	os.Exit(1)
+}
+
 func init() {
 	logviewCmd.Flags().StringP("level", "l", "", "Minimum log level: trace, debug, info, warn, error, fatal")
 	logviewCmd.Flags().StringArrayP("field", "f", nil, "Filter by field (key=value or key!=value, repeatable)")
@@ -105,6 +111,6 @@ func init() {
 	logviewCmd.Flags().Bool("stats", false, "Print log level, HTTP status, and top error statistics instead of lines")
 	logviewCmd.Flags().Bool("raw", false, "Output matching raw lines unchanged (for piping)")
 	logviewCmd.Flags().Bool("no-color", false, "Disable ANSI colors")
-	logviewCmd.Flags().Bool("json", false, "Output stats as a machine-readable JSON result envelope (with --stats)")
+	logviewCmd.Flags().Bool("json", false, "Output JSONL records (or JSON envelope with --stats)")
 	rootCmd.AddCommand(logviewCmd)
 }

@@ -40,6 +40,13 @@ var DoHPresets = map[string]string{
 	"quad9":      "https://dns.quad9.net/dns-query",
 }
 
+// Consensus status values returned by Compare.
+const (
+	ConsensusConsistent   = "consistent"
+	ConsensusDiffers      = "differs"
+	ConsensusInsufficient = "insufficient"
+)
+
 // QueryOptions configures Query.
 type QueryOptions struct {
 	Domain  string
@@ -63,10 +70,14 @@ type QueryResult struct {
 	Error     string   `json:"error,omitempty"`
 }
 
-// DefaultServer reads the first nameserver from /etc/resolv.conf, falling back
-// to 223.5.5.5:53 when unavailable (e.g. on Windows or minimal containers).
+// DefaultServer reads the first valid nameserver from /etc/resolv.conf, falling
+// back to 1.1.1.1:53 when unavailable (e.g. on Windows or minimal containers).
 func DefaultServer() string {
-	f, err := os.Open("/etc/resolv.conf")
+	return defaultServerFromFile("/etc/resolv.conf")
+}
+
+func defaultServerFromFile(path string) string {
+	f, err := os.Open(path)
 	if err == nil {
 		defer f.Close()
 		sc := bufio.NewScanner(f)
@@ -77,22 +88,36 @@ func DefaultServer() string {
 			}
 			fields := strings.Fields(line)
 			if len(fields) >= 2 && fields[0] == "nameserver" {
-				return normalizeServerAddr(fields[1])
+				if addr, ok := formatServerAddr(fields[1]); ok {
+					return addr
+				}
 			}
 		}
 	}
-	return "223.5.5.5:53"
+	return "1.1.1.1:53"
+}
+
+// formatServerAddr normalizes a server string to host:port without falling back
+// to DefaultServer (preventing recursion on malformed resolv.conf entries).
+func formatServerAddr(s string) (string, bool) {
+	s = strings.TrimPrefix(strings.TrimSpace(s), "@")
+	if s == "" {
+		return "", false
+	}
+	if h, p, err := net.SplitHostPort(s); err == nil {
+		if h == "" || p == "" {
+			return "", false
+		}
+		return net.JoinHostPort(h, p), true
+	}
+	return net.JoinHostPort(s, "53"), true
 }
 
 func normalizeServerAddr(s string) string {
-	s = strings.TrimPrefix(strings.TrimSpace(s), "@")
-	if s == "" {
-		return DefaultServer()
+	if addr, ok := formatServerAddr(s); ok {
+		return addr
 	}
-	if _, _, err := net.SplitHostPort(s); err == nil {
-		return s
-	}
-	return net.JoinHostPort(s, "53")
+	return DefaultServer()
 }
 
 // ResolveDoHURL resolves a preset name (e.g. "cloudflare", "ali") or validates
@@ -102,10 +127,10 @@ func ResolveDoHURL(spec string) (string, error) {
 	if u, ok := DoHPresets[strings.ToLower(s)]; ok {
 		return u, nil
 	}
-	if strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://") {
+	if strings.HasPrefix(s, "https://") {
 		return s, nil
 	}
-	return "", fmt.Errorf("unknown DoH endpoint %q (use a preset: ali, cloudflare, google, quad9; or an https:// URL)", spec)
+	return "", fmt.Errorf("invalid DoH endpoint %q (use a preset: ali, cloudflare, google, quad9; or an https:// URL)", spec)
 }
 
 // Query executes a single DNS lookup over UDP (with TCP fallback on TC), TCP,
@@ -149,7 +174,10 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 			respBytes, err = exchangeUDP(ctx, srv, pkt, timeout)
 			if err == nil {
 				if msg, perr := parseResponse(respBytes); perr == nil && msg.Truncated {
-					if tcpResp, terr := exchangeTCP(ctx, srv, pkt, timeout); terr == nil {
+					tcpResp, terr := exchangeTCP(ctx, srv, pkt, timeout)
+					if terr != nil {
+						err = fmt.Errorf("UDP response truncated and TCP fallback failed: %w", terr)
+					} else {
 						respBytes = tcpResp
 					}
 				}
@@ -171,6 +199,14 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 		res.Error = fmt.Sprintf("mismatched DNS transaction ID (got %d, want %d)", msg.ID, reqID)
 		return res
 	}
+	if len(msg.Questions) > 0 {
+		wantName := strings.TrimSuffix(strings.ToLower(domain), ".")
+		gotName := strings.TrimSuffix(strings.ToLower(msg.Questions[0].Name), ".")
+		if wantName != "" && gotName != wantName {
+			res.Error = fmt.Sprintf("mismatched DNS response question %q (expected %q)", msg.Questions[0].Name, domain)
+			return res
+		}
+	}
 	res.Rcode = RcodeName(msg.Rcode)
 	res.Answers = msg.Answers
 	res.Authority = msg.Authority
@@ -178,9 +214,9 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 }
 
 // Compare queries all resolvers concurrently and returns results in the same
-// order as resolvers, plus a boolean indicating whether all successful
-// resolvers returned the exact same answer set.
-func Compare(ctx context.Context, domain string, qtype uint16, resolvers []Resolver, timeout time.Duration) ([]*QueryResult, bool) {
+// order as resolvers, plus a consensus status ("consistent", "differs", or
+// "insufficient" when fewer than 2 resolvers succeeded).
+func Compare(ctx context.Context, domain string, qtype uint16, resolvers []Resolver, timeout time.Duration) ([]*QueryResult, string) {
 	if len(resolvers) == 0 {
 		resolvers = PublicResolvers
 	}
@@ -201,21 +237,34 @@ func Compare(ctx context.Context, domain string, qtype uint16, resolvers []Resol
 		}(i, r)
 	}
 	wg.Wait()
+	return results, EvaluateConsensus(results)
+}
 
+// EvaluateConsensus classifies agreement across a set of resolver results.
+// At least two successful responses are required to declare consensus.
+func EvaluateConsensus(results []*QueryResult) string {
 	var baseline string
-	consistent := true
+	succeeded := 0
+	differs := false
 	for _, r := range results {
-		if r.Error != "" {
+		if r == nil || r.Error != "" {
 			continue
 		}
+		succeeded++
 		key := r.Rcode + ":" + strings.Join(CanonicalValues(r.Answers), ",")
 		if baseline == "" {
 			baseline = key
 		} else if key != baseline {
-			consistent = false
+			differs = true
 		}
 	}
-	return results, consistent
+	if succeeded < 2 {
+		return ConsensusInsufficient
+	}
+	if differs {
+		return ConsensusDiffers
+	}
+	return ConsensusConsistent
 }
 
 func exchangeUDP(ctx context.Context, server string, query []byte, timeout time.Duration) ([]byte, error) {

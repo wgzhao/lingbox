@@ -43,16 +43,20 @@ func List(opts FilterOptions) ([]Entry, error) {
 // Filter applies opts, deduplicates identical entries, and sorts by port.
 func Filter(entries []Entry, opts FilterOptions) []Entry {
 	procFilter := strings.ToLower(strings.TrimSpace(opts.Process))
+	// Passing both --tcp and --udp acts as a union (show both protocols).
+	tcpOnly := opts.TCPOnly && !opts.UDPOnly
+	udpOnly := opts.UDPOnly && !opts.TCPOnly
+
 	var out []Entry
 	seen := make(map[string]bool, len(entries))
 	for _, e := range entries {
 		if opts.Port > 0 && e.Port != opts.Port {
 			continue
 		}
-		if opts.TCPOnly && !strings.HasPrefix(e.Proto, "tcp") {
+		if tcpOnly && !strings.HasPrefix(e.Proto, "tcp") {
 			continue
 		}
-		if opts.UDPOnly && !strings.HasPrefix(e.Proto, "udp") {
+		if udpOnly && !strings.HasPrefix(e.Proto, "udp") {
 			continue
 		}
 		if procFilter != "" && !strings.Contains(strings.ToLower(e.Process), procFilter) {

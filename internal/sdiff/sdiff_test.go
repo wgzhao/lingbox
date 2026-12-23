@@ -35,3 +35,38 @@ func TestDiffData_SemanticAndCrossFormat(t *testing.T) {
 		}
 	}
 }
+
+func TestDiffData_Int64Precision(t *testing.T) {
+	a := []byte(`{"id": 9007199254740993}`)
+	b := []byte(`{"id": 9007199254740992}`)
+	changes, err := DiffData("json", a, "json", b)
+	if err != nil {
+		t.Fatalf("DiffData int64: %v", err)
+	}
+	if len(changes) != 1 || changes[0].Path != ".id" {
+		t.Fatalf("expected 1 change on .id for >2^53 ints, got %+v", changes)
+	}
+}
+
+func TestDiffData_MultiDocYAML(t *testing.T) {
+	a := []byte("a: 1\n---\nb: 1\n")
+	b := []byte("a: 1\n---\nb: 2\n")
+	changes, err := DiffData("yaml", a, "yaml", b)
+	if err != nil {
+		t.Fatalf("DiffData multi-doc YAML: %v", err)
+	}
+	if len(changes) != 1 || changes[0].Path != "doc[1].b" {
+		t.Fatalf("expected change on doc[1].b, got %+v", changes)
+	}
+}
+
+func TestDiffData_NonObjectRootAndFormatFlag(t *testing.T) {
+	changes, err := DiffData("json", []byte(`[1, 2]`), "json", []byte(`[1, 3]`))
+	if err != nil || len(changes) != 1 || changes[0].Path != "$[1]" {
+		t.Fatalf("unexpected array root diff: err=%v changes=%+v", err, changes)
+	}
+	l, r, err := ParseFormatFlag("json:yaml")
+	if err != nil || l != "json" || r != "yaml" {
+		t.Fatalf("ParseFormatFlag(json:yaml) = %q, %q, %v", l, r, err)
+	}
+}

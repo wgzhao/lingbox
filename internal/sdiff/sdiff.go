@@ -3,14 +3,20 @@
 package sdiff
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"math/big"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/wgzhao/lingbox/internal/convert"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -38,25 +44,137 @@ type Change struct {
 }
 
 // DiffData parses two byte slices according to their formats and computes all
-// semantic differences between them.
+// semantic differences between them. Multi-document YAML streams are diffed
+// across all documents, and 64-bit integer precision is preserved.
 func DiffData(formatA string, dataA []byte, formatB string, dataB []byte) ([]Change, error) {
-	va, err := convert.Parse(formatA, dataA)
+	va, multiA, err := parseForDiff(formatA, dataA)
 	if err != nil {
 		return nil, fmt.Errorf("parse left (%s): %w", formatA, err)
 	}
-	vb, err := convert.Parse(formatB, dataB)
+	vb, multiB, err := parseForDiff(formatB, dataB)
 	if err != nil {
 		return nil, fmt.Errorf("parse right (%s): %w", formatB, err)
 	}
+	if multiA || multiB {
+		docsA := toDocSlice(va, multiA)
+		docsB := toDocSlice(vb, multiB)
+		var changes []Change
+		maxDocs := max(len(docsA), len(docsB))
+		for i := 0; i < maxDocs; i++ {
+			prefix := fmt.Sprintf("doc[%d]", i)
+			switch {
+			case i >= len(docsA):
+				changes = append(changes, Change{Path: prefix, Kind: KindAdded, New: docsB[i]})
+			case i >= len(docsB):
+				changes = append(changes, Change{Path: prefix, Kind: KindRemoved, Old: docsA[i]})
+			default:
+				diffNode(prefix, docsA[i], docsB[i], &changes)
+			}
+		}
+		return changes, nil
+	}
 	return DiffValues(va, vb), nil
+}
+
+func toDocSlice(v any, isMulti bool) []any {
+	if isMulti {
+		return v.([]any)
+	}
+	return []any{v}
+}
+
+// parseForDiff preserves json.Number for JSON and decodes all documents for YAML.
+func parseForDiff(format string, data []byte) (any, bool, error) {
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "json":
+		var v any
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.UseNumber()
+		if err := dec.Decode(&v); err != nil {
+			return nil, false, fmt.Errorf("invalid JSON: %w", err)
+		}
+		// Reject trailing non-whitespace tokens.
+		var extra any
+		if err := dec.Decode(&extra); err != io.EOF {
+			return nil, false, fmt.Errorf("unexpected trailing content after JSON value")
+		}
+		return v, false, nil
+	case "yaml", "yml":
+		dec := yaml.NewDecoder(bytes.NewReader(data))
+		var docs []any
+		for {
+			var doc any
+			err := dec.Decode(&doc)
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return nil, false, fmt.Errorf("invalid YAML: %w", err)
+			}
+			docs = append(docs, normalizeYAML(doc))
+		}
+		if len(docs) == 0 {
+			return nil, false, nil
+		}
+		if len(docs) == 1 {
+			return docs[0], false, nil
+		}
+		return docs, true, nil
+	default:
+		v, err := convert.Parse(format, data)
+		return v, false, err
+	}
+}
+
+func normalizeYAML(v any) any {
+	switch x := v.(type) {
+	case map[any]any:
+		m := make(map[string]any, len(x))
+		for k, val := range x {
+			m[fmt.Sprint(k)] = normalizeYAML(val)
+		}
+		return m
+	case map[string]any:
+		m := make(map[string]any, len(x))
+		for k, val := range x {
+			m[k] = normalizeYAML(val)
+		}
+		return m
+	case []any:
+		s := make([]any, len(x))
+		for i, val := range x {
+			s[i] = normalizeYAML(val)
+		}
+		return s
+	default:
+		return v
+	}
 }
 
 // DiffValues computes the semantic differences between two normalized Go
 // values (maps, slices, scalars).
 func DiffValues(a, b any) []Change {
 	var changes []Change
-	diffNode("$", normalizeNumbers(a), normalizeNumbers(b), &changes)
+	diffNode("$", a, b, &changes)
 	return changes
+}
+
+// ParseFormatFlag parses either a single format ("yaml") or a per-side
+// "left:right" format pair ("json:yaml").
+func ParseFormatFlag(flag string) (string, string, error) {
+	s := strings.ToLower(strings.TrimSpace(flag))
+	if s == "" {
+		return "", "", nil
+	}
+	if left, right, ok := strings.Cut(s, ":"); ok {
+		left = strings.TrimSpace(left)
+		right = strings.TrimSpace(right)
+		if left == "" || right == "" {
+			return "", "", fmt.Errorf("invalid --format %q (expected format or left:right)", flag)
+		}
+		return left, right, nil
+	}
+	return s, s, nil
 }
 
 // FormatFromPath infers a config format from a file path.
@@ -77,12 +195,12 @@ func FormatFromPath(path string) (string, error) {
 	case ".env":
 		return "env", nil
 	default:
-		return "", fmt.Errorf("cannot infer format from %q (pass --format json|yaml|toml|ini|env)", path)
+		return "", fmt.Errorf("cannot infer format from %q (pass --format json|yaml|toml|ini|env or left:right)", path)
 	}
 }
 
 func diffNode(path string, a, b any, out *[]Change) {
-	if reflect.DeepEqual(a, b) {
+	if valuesEqual(a, b) {
 		return
 	}
 
@@ -125,6 +243,44 @@ func diffNode(path string, a, b any, out *[]Change) {
 	}
 
 	*out = append(*out, Change{Path: path, Kind: KindChanged, Old: a, New: b})
+}
+
+func valuesEqual(a, b any) bool {
+	if ra, okA := toExactRat(a); okA {
+		if rb, okB := toExactRat(b); okB {
+			return ra.Cmp(rb) == 0
+		}
+		return false
+	}
+	if _, okB := toExactRat(b); okB {
+		return false
+	}
+	return reflect.DeepEqual(a, b)
+}
+
+func toExactRat(v any) (*big.Rat, bool) {
+	switch x := v.(type) {
+	case int:
+		return new(big.Rat).SetInt64(int64(x)), true
+	case int64:
+		return new(big.Rat).SetInt64(x), true
+	case uint64:
+		return new(big.Rat).SetInt(new(big.Int).SetUint64(x)), true
+	case float64:
+		r := new(big.Rat)
+		if _, ok := r.SetString(strconv.FormatFloat(x, 'g', -1, 64)); ok {
+			return r, true
+		}
+		return nil, false
+	case json.Number:
+		r := new(big.Rat)
+		if _, ok := r.SetString(x.String()); ok {
+			return r, true
+		}
+		return nil, false
+	default:
+		return nil, false
+	}
 }
 
 // Render formats a slice of changes into a readable diff output.
@@ -184,36 +340,14 @@ func unionMapKeys(a, b map[string]any) []string {
 	return keys
 }
 
-// normalizeNumbers converts int/int64/float64 to float64 so that JSON (float64)
-// and YAML/TOML/INI (int/int64) compare equal when numerically identical.
-func normalizeNumbers(v any) any {
-	switch x := v.(type) {
-	case int:
-		return float64(x)
-	case int64:
-		return float64(x)
-	case uint64:
-		return float64(x)
-	case map[string]any:
-		m := make(map[string]any, len(x))
-		for k, val := range x {
-			m[k] = normalizeNumbers(val)
-		}
-		return m
-	case []any:
-		s := make([]any, len(x))
-		for i, val := range x {
-			s[i] = normalizeNumbers(val)
-		}
-		return s
-	default:
-		return v
-	}
-}
-
 func formatVal(v any) string {
-	if f, ok := v.(float64); ok && f == float64(int64(f)) {
-		return fmt.Sprintf("%d", int64(f))
+	switch x := v.(type) {
+	case json.Number:
+		return x.String()
+	case float64:
+		if x == float64(int64(x)) {
+			return fmt.Sprintf("%d", int64(x))
+		}
 	}
 	raw, err := json.Marshal(v)
 	if err != nil {

@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -37,15 +38,14 @@ Specify either a total request count (-n) or a fixed duration (-z).`,
 		noKeepAlive, _ := cmd.Flags().GetBool("disable-keepalive")
 		asJSON, _ := cmd.Flags().GetBool("json")
 
-		headers := make(map[string]string, len(headersRaw))
+		headers := make(http.Header)
 		for _, h := range headersRaw {
 			k, v, ok := strings.Cut(h, ":")
-			if !ok {
+			if !ok || strings.TrimSpace(k) == "" {
 				reportBenchError(cmd, asJSON, fmt.Errorf("invalid header %q (expected Key: Value)", h))
-				os.Exit(1)
 				return
 			}
-			headers[strings.TrimSpace(k)] = strings.TrimSpace(v)
+			headers.Add(strings.TrimSpace(k), strings.TrimSpace(v))
 		}
 
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -65,7 +65,6 @@ Specify either a total request count (-n) or a fixed duration (-z).`,
 		})
 		if err != nil {
 			reportBenchError(cmd, asJSON, err)
-			os.Exit(1)
 			return
 		}
 		text := rep.Render()
@@ -83,6 +82,7 @@ func reportBenchError(cmd *cobra.Command, asJSON bool, err error) {
 		return
 	}
 	fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
+	os.Exit(1)
 }
 
 func init() {

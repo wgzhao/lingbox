@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // ANSI colors for terminal output.
@@ -38,22 +39,22 @@ const (
 	LevelFatal
 )
 
-// ParseLevel converts a level string (case-insensitive) into a Level.
+// ParseLevel converts a level string or Pino/Bunyan numeric level into a Level.
 func ParseLevel(s string) (Level, error) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "", "all":
 		return LevelUnknown, nil
-	case "trace", "trc":
+	case "trace", "trc", "10":
 		return LevelTrace, nil
-	case "debug", "dbg":
+	case "debug", "dbg", "20":
 		return LevelDebug, nil
-	case "info", "inf":
+	case "info", "inf", "30":
 		return LevelInfo, nil
-	case "warn", "warning", "wrn":
+	case "warn", "warning", "wrn", "40":
 		return LevelWarn, nil
-	case "error", "err":
+	case "error", "err", "50":
 		return LevelError, nil
-	case "fatal", "ftl", "panic", "critical", "crit":
+	case "fatal", "ftl", "panic", "critical", "crit", "60":
 		return LevelFatal, nil
 	default:
 		return LevelUnknown, fmt.Errorf("unknown log level %q (supported: trace, debug, info, warn, error, fatal)", s)
@@ -112,19 +113,23 @@ type Options struct {
 	Grep     string // case-insensitive substring match on raw line
 	Color    bool
 	Stats    bool
-	RawJSON  bool // output matching lines as-is (useful for piping)
+	Raw      bool // output matching lines unchanged (passthrough)
+	JSONOut  bool // emit matched entries as JSONL (when !Stats)
 }
 
 // Entry is a single parsed structured log record.
 type Entry struct {
-	Raw     string
-	Format  string // "json", "logfmt", "plain"
-	Time    string
-	Level   Level
-	HasLvl  bool
-	Message string
-	Fields  map[string]string
-	Keys    []string // deterministic extra field order
+	Raw     string            `json:"-"`
+	Format  string            `json:"format"` // "json", "logfmt", "plain"
+	Time    string            `json:"time,omitempty"`
+	Level   Level             `json:"-"`
+	LevelS  string            `json:"level,omitempty"`
+	HasLvl  bool              `json:"-"`
+	Message string            `json:"message,omitempty"`
+	Fields  map[string]string `json:"fields,omitempty"`
+	Keys    []string          `json:"-"` // deterministic extra field order
+
+	allFields map[string]string // includes consumed time/level/msg keys for filtering
 }
 
 // Stats summarizes a processed log stream.
@@ -157,6 +162,12 @@ func Process(r io.Reader, w io.Writer, opts Options) (*Stats, error) {
 	}
 	errMsgs := make(map[string]int)
 	grepLower := strings.ToLower(opts.Grep)
+
+	var jsonEnc *json.Encoder
+	if opts.JSONOut && !opts.Stats && w != nil {
+		jsonEnc = json.NewEncoder(w)
+		jsonEnc.SetEscapeHTML(false)
+	}
 
 	for sc.Scan() {
 		raw := sc.Text()
@@ -204,9 +215,12 @@ func Process(r io.Reader, w io.Writer, opts Options) (*Stats, error) {
 		}
 
 		if !opts.Stats && w != nil {
-			if opts.RawJSON {
+			switch {
+			case opts.Raw:
 				fmt.Fprintln(w, entry.Raw)
-			} else {
+			case jsonEnc != nil:
+				_ = jsonEnc.Encode(entry)
+			default:
 				fmt.Fprintln(w, FormatEntry(entry, opts.Color))
 			}
 		}
@@ -251,10 +265,11 @@ func ParseLine(raw string) Entry {
 		return e
 	}
 	return Entry{
-		Raw:     raw,
-		Format:  "plain",
-		Message: raw,
-		Fields:  map[string]string{},
+		Raw:       raw,
+		Format:    "plain",
+		Message:   raw,
+		Fields:    map[string]string{},
+		allFields: map[string]string{},
 	}
 }
 
@@ -272,11 +287,13 @@ func parseJSONLine(s string) (Entry, bool) {
 		return Entry{}, false
 	}
 	e := Entry{
-		Format: "json",
-		Fields: make(map[string]string, len(m)),
+		Format:    "json",
+		Fields:    make(map[string]string, len(m)),
+		allFields: make(map[string]string, len(m)),
 	}
 	for k, v := range m {
 		str := scalarString(v)
+		e.allFields[k] = str
 		lower := strings.ToLower(k)
 		switch {
 		case timeKeys[lower] && e.Time == "":
@@ -284,6 +301,7 @@ func parseJSONLine(s string) (Entry, bool) {
 		case levelKeys[lower] && !e.HasLvl:
 			if lvl, err := ParseLevel(str); err == nil && lvl != LevelUnknown {
 				e.Level = lvl
+				e.LevelS = lvl.String()
 				e.HasLvl = true
 				continue
 			}
@@ -305,11 +323,28 @@ func parseLogfmtLine(s string) (Entry, bool) {
 	if !ok || len(pairs) < 2 {
 		return Entry{}, false
 	}
-	e := Entry{
-		Format: "logfmt",
-		Fields: make(map[string]string, len(pairs)),
-	}
+	// Require at least one recognized structured log key (time, level, or msg)
+	// so plain text containing incidental key=val tokens is not rewritten.
+	hasLogKey := false
 	for _, kv := range pairs {
+		lower := strings.ToLower(kv.k)
+		if timeKeys[lower] || levelKeys[lower] || msgKeys[lower] {
+			hasLogKey = true
+			break
+		}
+	}
+	if !hasLogKey {
+		return Entry{}, false
+	}
+
+	e := Entry{
+		Format:    "logfmt",
+		Fields:    make(map[string]string, len(pairs)),
+		allFields: make(map[string]string, len(pairs)),
+	}
+	seenKey := make(map[string]bool, len(pairs))
+	for _, kv := range pairs {
+		e.allFields[kv.k] = kv.v
 		lower := strings.ToLower(kv.k)
 		switch {
 		case timeKeys[lower] && e.Time == "":
@@ -317,19 +352,25 @@ func parseLogfmtLine(s string) (Entry, bool) {
 		case levelKeys[lower] && !e.HasLvl:
 			if lvl, err := ParseLevel(kv.v); err == nil && lvl != LevelUnknown {
 				e.Level = lvl
+				e.LevelS = lvl.String()
 				e.HasLvl = true
 				continue
 			}
+			if !seenKey[kv.k] {
+				seenKey[kv.k] = true
+				e.Keys = append(e.Keys, kv.k)
+			}
 			e.Fields[kv.k] = kv.v
-			e.Keys = append(e.Keys, kv.k)
 		case msgKeys[lower] && e.Message == "":
 			e.Message = kv.v
 		default:
+			if !seenKey[kv.k] {
+				seenKey[kv.k] = true
+				e.Keys = append(e.Keys, kv.k)
+			}
 			e.Fields[kv.k] = kv.v
-			e.Keys = append(e.Keys, kv.k)
 		}
 	}
-	slices.Sort(e.Keys)
 	return e, true
 }
 
@@ -362,7 +403,19 @@ func scanLogfmt(s string) ([]kvPair, bool) {
 			for i < len(s) {
 				if s[i] == '\\' && i+1 < len(s) {
 					i++
-					vb.WriteByte(s[i])
+					switch s[i] {
+					case 'n':
+						vb.WriteByte('\n')
+					case 'r':
+						vb.WriteByte('\r')
+					case 't':
+						vb.WriteByte('\t')
+					case '"', '\\':
+						vb.WriteByte(s[i])
+					default:
+						vb.WriteByte('\\')
+						vb.WriteByte(s[i])
+					}
 					i++
 					continue
 				}
@@ -400,20 +453,24 @@ func matches(e Entry, minLevel Level, filters []FieldFilter, grepLower string) b
 		return false
 	}
 	for _, f := range filters {
-		val, ok := e.Fields[f.Key]
+		val, ok := e.allFields[f.Key]
 		if !ok {
-			switch strings.ToLower(f.Key) {
-			case "level", "lvl":
-				if e.HasLvl {
-					val, ok = e.Level.String(), true
-				}
-			case "msg", "message":
-				if e.Message != "" {
-					val, ok = e.Message, true
-				}
+			lower := strings.ToLower(f.Key)
+			switch {
+			case levelKeys[lower] && e.HasLvl:
+				val, ok = e.Level.String(), true
+			case msgKeys[lower] && e.Message != "":
+				val, ok = e.Message, true
+			case timeKeys[lower] && e.Time != "":
+				val, ok = e.Time, true
 			}
 		}
 		matched := ok && strings.EqualFold(val, f.Value)
+		if !matched && ok && levelKeys[strings.ToLower(f.Key)] && e.HasLvl {
+			if wantLvl, err := ParseLevel(f.Value); err == nil && wantLvl == e.Level {
+				matched = true
+			}
+		}
 		if f.Negate {
 			if matched {
 				return false
@@ -425,10 +482,12 @@ func matches(e Entry, minLevel Level, filters []FieldFilter, grepLower string) b
 	return true
 }
 
-// FormatEntry renders a parsed Entry into a concise, optionally colorized line.
+// FormatEntry renders a parsed Entry into a concise, terminal-safe, optionally
+// colorized line. Control characters and ANSI/OSC escape sequences in untrusted
+// log content are sanitized.
 func FormatEntry(e Entry, color bool) string {
 	if e.Format == "plain" {
-		return e.Raw
+		return sanitizeTerminal(e.Raw)
 	}
 	wrap := func(s, code string) string {
 		if !color || code == "" {
@@ -439,23 +498,58 @@ func FormatEntry(e Entry, color bool) string {
 
 	var parts []string
 	if e.Time != "" {
-		parts = append(parts, wrap(e.Time, ansiDim))
+		parts = append(parts, wrap(sanitizeTerminal(e.Time), ansiDim))
 	}
 	if e.HasLvl {
 		lvlStr := fmt.Sprintf("%-5s", e.Level.String())
 		parts = append(parts, wrap(lvlStr, levelColor(e.Level)))
 	}
 	if e.Message != "" {
-		parts = append(parts, wrap(e.Message, ansiBold))
+		parts = append(parts, wrap(sanitizeTerminal(e.Message), ansiBold))
 	}
 	for _, k := range e.Keys {
-		v := e.Fields[k]
+		v := sanitizeTerminal(e.Fields[k])
 		if strings.ContainsAny(v, " \t") {
 			v = strconv.Quote(v)
 		}
-		parts = append(parts, wrap(k+"=", ansiCyan)+v)
+		parts = append(parts, wrap(sanitizeTerminal(k)+"=", ansiCyan)+v)
 	}
 	return strings.Join(parts, " ")
+}
+
+// sanitizeTerminal replaces ASCII/C1 control characters (including ESC 0x1B)
+// with visible escaped forms so untrusted log lines cannot inject terminal
+// escape or OSC sequences.
+func sanitizeTerminal(s string) string {
+	needs := false
+	for _, r := range s {
+		if r < 0x20 || r == 0x7F || (r >= 0x80 && r <= 0x9F) {
+			needs = true
+			break
+		}
+	}
+	if !needs {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r == 0x1B:
+			b.WriteString(`\x1b`)
+		case r < 0x20 || r == 0x7F || (r >= 0x80 && r <= 0x9F) || !unicode.IsPrint(r):
+			fmt.Fprintf(&b, `\x%02x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func levelColor(l Level) string {
@@ -501,7 +595,7 @@ func RenderStats(s *Stats) string {
 	if len(s.TopErrors) > 0 {
 		b.WriteString("\nTop Errors:\n")
 		for _, ec := range s.TopErrors {
-			fmt.Fprintf(&b, "  [%d] %s\n", ec.Count, ec.Message)
+			fmt.Fprintf(&b, "  [%d] %s\n", ec.Count, sanitizeTerminal(ec.Message))
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
@@ -533,16 +627,25 @@ func formatTimestamp(s string) string {
 	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
 		return t.Local().Format("15:04:05.000")
 	}
-	if f, err := strconv.ParseFloat(s, 64); err == nil && f > 1e9 {
-		var sec, nsec int64
-		if f > 1e12 { // milliseconds
-			ms := int64(f)
-			sec = ms / 1000
-			nsec = (ms % 1000) * 1e6
-		} else {
-			sec = int64(f)
-			nsec = int64((f - float64(sec)) * 1e9)
+	// Exact integer parsing for seconds, milliseconds, microseconds, nanoseconds.
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil && n > 1e9 {
+		var t time.Time
+		switch {
+		case n >= 1e17: // nanoseconds
+			t = time.Unix(0, n)
+		case n >= 1e14: // microseconds
+			t = time.UnixMicro(n)
+		case n >= 1e11: // milliseconds
+			t = time.UnixMilli(n)
+		default: // seconds
+			t = time.Unix(n, 0)
 		}
+		return t.Local().Format("15:04:05.000")
+	}
+	// Fractional epoch seconds (e.g. 1700000000.123456).
+	if f, err := strconv.ParseFloat(s, 64); err == nil && f > 1e9 && f < 1e11 {
+		sec := int64(f)
+		nsec := int64((f - float64(sec)) * 1e9)
 		return time.Unix(sec, nsec).Local().Format("15:04:05.000")
 	}
 	return s
