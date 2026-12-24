@@ -5,7 +5,6 @@ package envtmpl
 
 import (
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -261,17 +260,19 @@ func Diff(left, right map[string]string) EnvDiff {
 	return d
 }
 
-// strongSensitiveTokens are always masked, even if the key also contains a
-// benign substring such as KEYBOARD or _SOCK.
+// strongSensitiveTokens are always masked regardless of any allowlist.
 var strongSensitiveTokens = []string{
 	"SECRET", "TOKEN", "PASSWORD", "PASSWD", "PASS", "CREDENTIAL", "PRIVATE",
 	"DSN", "COOKIE", "SIGNATURE", "JWT", "CONNECTION_STRING", "CONN_STR",
 }
 
-// benignKeyPatterns suppress weaker ambiguous tokens (AUTH, CERT, KEY, PWD)
-// on well-known OS variables such as SSH_AUTH_SOCK, KEYBOARD_LAYOUT, or PWD.
-var benignKeyPatterns = []string{
-	"KEYBOARD", "_SOCK", "_SOCKET",
+// isBenignOSKey matches a narrow allowlist of well-known non-secret OS
+// variables that would otherwise trip weaker ambiguous tokens (AUTH, KEY, PWD).
+func isBenignOSKey(upperKey string) bool {
+	if upperKey == "PWD" || upperKey == "OLDPWD" || upperKey == "SSH_AUTH_SOCK" {
+		return true
+	}
+	return strings.HasPrefix(upperKey, "KEYBOARD_LAYOUT")
 }
 
 // IsSensitiveKey reports whether an environment variable name looks like a
@@ -283,13 +284,8 @@ func IsSensitiveKey(key string) bool {
 			return true
 		}
 	}
-	if u == "PWD" || u == "OLDPWD" {
+	if isBenignOSKey(u) {
 		return false
-	}
-	for _, b := range benignKeyPatterns {
-		if strings.Contains(u, b) {
-			return false
-		}
 	}
 	if strings.Contains(u, "AUTH") || strings.Contains(u, "CERT") {
 		return true
@@ -318,26 +314,60 @@ func MaskValue(key, val string) string {
 	return val
 }
 
+// redactURLCredentials fails closed on URLs carrying userinfo credentials:
+//   - Validates only the RFC 3986 scheme before "://", so malformed percent-
+//     escapes in the path/query/fragment never bypass redaction.
+//   - Uses the last '@' in the authority so unescaped '@' in passwords does
+//     not leak the tail.
+//   - Handles unescaped '/' inside credentials (e.g. postgres://user:pa/ss@host/db)
+//     by also redacting when '@' appears after '/' with ':' preceding it.
 func redactURLCredentials(val string) (string, bool) {
 	schemeEnd := strings.Index(val, "://")
-	if schemeEnd <= 0 {
+	if schemeEnd <= 0 || !isValidURLScheme(val[:schemeEnd]) {
 		return "", false
 	}
 	rest := val[schemeEnd+3:]
+	if !strings.Contains(rest, "@") {
+		return "", false
+	}
+
+	// Normal case: '@' within authority (before '/', '?', '#').
 	authEnd := strings.IndexAny(rest, "/?#")
 	if authEnd < 0 {
 		authEnd = len(rest)
 	}
-	authority := rest[:authEnd]
-	// Use the last '@' in the authority so unescaped '@' inside passwords
-	// (e.g. postgres://user:pa@ss@host/db) does not leak the password tail.
-	lastAt := strings.LastIndexByte(authority, '@')
-	if lastAt <= 0 {
-		return "", false
+	if lastAt := strings.LastIndexByte(rest[:authEnd], '@'); lastAt > 0 {
+		return val[:schemeEnd+3] + "****" + rest[lastAt:], true
 	}
-	// Sanity-check that the scheme looks like a URL scheme.
-	if _, err := url.Parse(val[:schemeEnd+3] + "host" + rest[authEnd:]); err != nil {
-		return "", false
+
+	// Fallback for unescaped '/' inside password before '@'
+	// (e.g. postgres://user:pa/ss@host/db), while avoiding false positives on
+	// benign URLs like https://medium.com/@author.
+	beforeQF := rest
+	if qf := strings.IndexAny(rest, "?#"); qf >= 0 {
+		beforeQF = rest[:qf]
 	}
-	return val[:schemeEnd+3] + "****" + rest[lastAt:], true
+	if lastAt := strings.LastIndexByte(beforeQF, '@'); lastAt > 0 && strings.Contains(beforeQF[:lastAt], ":") {
+		return val[:schemeEnd+3] + "****" + rest[lastAt:], true
+	}
+	return "", false
+}
+
+func isValidURLScheme(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isAlpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		isDigit := c >= '0' && c <= '9'
+		if i == 0 {
+			if !isAlpha {
+				return false
+			}
+		} else if !isAlpha && !isDigit && c != '+' && c != '-' && c != '.' {
+			return false
+		}
+	}
+	return true
 }

@@ -94,8 +94,8 @@ func reportPortsError(cmd *cobra.Command, asJSON bool, err error) {
 
 func init() {
 	portsCmd.Flags().StringP("process", "p", "", "Filter by process name (case-insensitive substring)")
-	portsCmd.Flags().Bool("tcp", false, "Include TCP listening ports (combine with --udp for both; default: both)")
-	portsCmd.Flags().Bool("udp", false, "Include UDP listening ports (combine with --tcp for both; default: both)")
+	portsCmd.Flags().Bool("tcp", false, "Show only TCP listening ports (default: both; combine with --udp for both)")
+	portsCmd.Flags().Bool("udp", false, "Show only UDP listening ports (default: both; combine with --tcp for both)")
 	portsCmd.Flags().Bool("json", false, "Output a machine-readable JSON result envelope")
 	rootCmd.AddCommand(portsCmd)
 }
