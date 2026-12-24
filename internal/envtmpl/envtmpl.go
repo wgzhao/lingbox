@@ -261,36 +261,41 @@ func Diff(left, right map[string]string) EnvDiff {
 	return d
 }
 
-// nonSensitiveSuffixes / substrings avoid masking benign OS variables like
-// SSH_AUTH_SOCK or KEYBOARD_LAYOUT.
-var benignKeyPatterns = []string{
-	"KEYBOARD", "_SOCK", "_SOCKET",
+// strongSensitiveTokens are always masked, even if the key also contains a
+// benign substring such as KEYBOARD or _SOCK.
+var strongSensitiveTokens = []string{
+	"SECRET", "TOKEN", "PASSWORD", "PASSWD", "PASS", "CREDENTIAL", "PRIVATE",
+	"DSN", "COOKIE", "SIGNATURE", "JWT", "CONNECTION_STRING", "CONN_STR",
 }
 
-var sensitiveKeyTokens = []string{
-	"SECRET", "TOKEN", "PASS", "PASSWORD", "CREDENTIAL", "PRIVATE",
-	"DSN", "COOKIE", "SIGNATURE", "JWT", "CONNECTION_STRING", "CONN_STR",
-	"AUTH", "CERT",
+// benignKeyPatterns suppress weaker ambiguous tokens (AUTH, CERT, KEY, PWD)
+// on well-known OS variables such as SSH_AUTH_SOCK, KEYBOARD_LAYOUT, or PWD.
+var benignKeyPatterns = []string{
+	"KEYBOARD", "_SOCK", "_SOCKET",
 }
 
 // IsSensitiveKey reports whether an environment variable name looks like a
 // secret or credential that should be masked by default.
 func IsSensitiveKey(key string) bool {
 	u := strings.ToUpper(key)
+	for _, tok := range strongSensitiveTokens {
+		if strings.Contains(u, tok) {
+			return true
+		}
+	}
+	if u == "PWD" || u == "OLDPWD" {
+		return false
+	}
 	for _, b := range benignKeyPatterns {
 		if strings.Contains(u, b) {
 			return false
 		}
 	}
-	for _, tok := range sensitiveKeyTokens {
-		if strings.Contains(u, tok) {
-			return true
-		}
+	if strings.Contains(u, "AUTH") || strings.Contains(u, "CERT") {
+		return true
 	}
-	// Match KEY as a word segment (API_KEY, ACCESS_KEY, KEY_ID, KEY) without
-	// matching unrelated words like KEYBOARD.
 	for _, seg := range strings.Split(u, "_") {
-		if seg == "KEY" || seg == "KEYS" || seg == "APIKEY" || seg == "PASSWD" || seg == "PWD" {
+		if seg == "KEY" || seg == "KEYS" || seg == "APIKEY" || seg == "PWD" {
 			return true
 		}
 	}
@@ -314,21 +319,25 @@ func MaskValue(key, val string) string {
 }
 
 func redactURLCredentials(val string) (string, bool) {
-	if !strings.Contains(val, "://") || !strings.Contains(val, "@") {
-		return "", false
-	}
-	u, err := url.Parse(val)
-	if err != nil || u.User == nil {
-		return "", false
-	}
-	if _, hasPass := u.User.Password(); !hasPass && u.User.Username() == "" {
-		return "", false
-	}
-	// Replace userinfo cleanly with **** so no credentials leak.
 	schemeEnd := strings.Index(val, "://")
-	atIdx := strings.Index(val[schemeEnd+3:], "@")
-	if schemeEnd < 0 || atIdx < 0 {
+	if schemeEnd <= 0 {
 		return "", false
 	}
-	return val[:schemeEnd+3] + "****" + val[schemeEnd+3+atIdx:], true
+	rest := val[schemeEnd+3:]
+	authEnd := strings.IndexAny(rest, "/?#")
+	if authEnd < 0 {
+		authEnd = len(rest)
+	}
+	authority := rest[:authEnd]
+	// Use the last '@' in the authority so unescaped '@' inside passwords
+	// (e.g. postgres://user:pa@ss@host/db) does not leak the password tail.
+	lastAt := strings.LastIndexByte(authority, '@')
+	if lastAt <= 0 {
+		return "", false
+	}
+	// Sanity-check that the scheme looks like a URL scheme.
+	if _, err := url.Parse(val[:schemeEnd+3] + "host" + rest[authEnd:]); err != nil {
+		return "", false
+	}
+	return val[:schemeEnd+3] + "****" + rest[lastAt:], true
 }

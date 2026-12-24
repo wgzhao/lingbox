@@ -173,7 +173,13 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 		} else {
 			respBytes, err = exchangeUDP(ctx, srv, pkt, timeout)
 			if err == nil {
-				if msg, perr := parseResponse(respBytes); perr == nil && msg.Truncated {
+				needTCP := len(respBytes) >= udpMaxBuf
+				if !needTCP {
+					if msg, perr := parseResponse(respBytes); perr == nil && msg.Truncated {
+						needTCP = true
+					}
+				}
+				if needTCP {
 					tcpResp, terr := exchangeTCP(ctx, srv, pkt, timeout)
 					if terr != nil {
 						err = fmt.Errorf("UDP response truncated and TCP fallback failed: %w", terr)
@@ -204,6 +210,10 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 		gotName := strings.TrimSuffix(strings.ToLower(msg.Questions[0].Name), ".")
 		if wantName != "" && gotName != wantName {
 			res.Error = fmt.Sprintf("mismatched DNS response question %q (expected %q)", msg.Questions[0].Name, domain)
+			return res
+		}
+		if msg.Questions[0].Type != qtype {
+			res.Error = fmt.Sprintf("mismatched DNS response QTYPE %s (expected %s)", RecordTypeName(msg.Questions[0].Type), RecordTypeName(qtype))
 			return res
 		}
 	}
@@ -267,6 +277,8 @@ func EvaluateConsensus(results []*QueryResult) string {
 	return ConsensusConsistent
 }
 
+const udpMaxBuf = 4096
+
 func exchangeUDP(ctx context.Context, server string, query []byte, timeout time.Duration) ([]byte, error) {
 	dialer := &net.Dialer{Timeout: timeout}
 	conn, err := dialer.DialContext(ctx, "udp", server)
@@ -278,7 +290,7 @@ func exchangeUDP(ctx context.Context, server string, query []byte, timeout time.
 	if _, err := conn.Write(query); err != nil {
 		return nil, err
 	}
-	buf := make([]byte, 4096)
+	buf := make([]byte, udpMaxBuf)
 	n, err := conn.Read(buf)
 	if err != nil {
 		return nil, err

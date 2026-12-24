@@ -19,7 +19,10 @@ and timestamps, filter by severity or fields, or summarize log statistics
 (level counts, HTTP status codes, and top error messages).
 
 Plain unstructured lines are passed through unchanged (with terminal escape
-sequences sanitized unless --raw is specified).`,
+and Unicode bidi control characters sanitized unless --raw is specified).
+In default --format auto mode, logfmt auto-detection requires at least one
+standard log key (time/level/msg); pass --format logfmt to parse lines with
+only custom key=value pairs.`,
 	Example: `  kubectl logs -f deploy/api | lingbox logview
   tail -f app.log | lingbox logview --level warn
   lingbox logview app.log -f service=orders -f env!=dev
@@ -27,6 +30,7 @@ sequences sanitized unless --raw is specified).`,
   lingbox logview app.log --stats --json`,
 	Args: cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
+		formatFlag, _ := cmd.Flags().GetString("format")
 		levelStr, _ := cmd.Flags().GetString("level")
 		fieldsRaw, _ := cmd.Flags().GetStringArray("field")
 		grepStr, _ := cmd.Flags().GetString("grep")
@@ -35,6 +39,11 @@ sequences sanitized unless --raw is specified).`,
 		noColor, _ := cmd.Flags().GetBool("no-color")
 		asJSON, _ := cmd.Flags().GetBool("json")
 
+		format, err := logview.ParseFormat(formatFlag)
+		if err != nil {
+			reportLogviewError(cmd, asJSON, err)
+			return
+		}
 		minLevel, err := logview.ParseLevel(levelStr)
 		if err != nil {
 			reportLogviewError(cmd, asJSON, err)
@@ -71,6 +80,7 @@ sequences sanitized unless --raw is specified).`,
 
 		useColor := !noColor && !asJSON && os.Getenv("NO_COLOR") == "" && term.IsTerminal(int(os.Stdout.Fd()))
 		stats, err := logview.Process(r, cmd.OutOrStdout(), logview.Options{
+			Format:   format,
 			MinLevel: minLevel,
 			Fields:   filters,
 			Grep:     grepStr,
@@ -105,6 +115,7 @@ func reportLogviewError(cmd *cobra.Command, asJSON bool, err error) {
 }
 
 func init() {
+	logviewCmd.Flags().String("format", "auto", "Input log format: auto, json, or logfmt")
 	logviewCmd.Flags().StringP("level", "l", "", "Minimum log level: trace, debug, info, warn, error, fatal")
 	logviewCmd.Flags().StringArrayP("field", "f", nil, "Filter by field (key=value or key!=value, repeatable)")
 	logviewCmd.Flags().StringP("grep", "g", "", "Case-insensitive substring filter on raw log lines")

@@ -108,6 +108,7 @@ func ParseFieldFilter(spec string) (FieldFilter, error) {
 
 // Options configures stream processing.
 type Options struct {
+	Format   string // "auto" (default), "json", or "logfmt"
 	MinLevel Level
 	Fields   []FieldFilter
 	Grep     string // case-insensitive substring match on raw line
@@ -115,6 +116,20 @@ type Options struct {
 	Stats    bool
 	Raw      bool // output matching lines unchanged (passthrough)
 	JSONOut  bool // emit matched entries as JSONL (when !Stats)
+}
+
+// ParseFormat validates the --format flag value.
+func ParseFormat(s string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "", "auto":
+		return "auto", nil
+	case "json":
+		return "json", nil
+	case "logfmt":
+		return "logfmt", nil
+	default:
+		return "", fmt.Errorf("unknown format %q (supported: auto, json, logfmt)", s)
+	}
 }
 
 // Entry is a single parsed structured log record.
@@ -175,7 +190,7 @@ func Process(r io.Reader, w io.Writer, opts Options) (*Stats, error) {
 			continue
 		}
 		stats.TotalLines++
-		entry := ParseLine(raw)
+		entry := ParseLineWithFormat(raw, opts.Format)
 		switch entry.Format {
 		case "json":
 			stats.ParsedJSON++
@@ -251,18 +266,41 @@ func Process(r io.Reader, w io.Writer, opts Options) (*Stats, error) {
 	return stats, nil
 }
 
-// ParseLine parses a single line as JSON, logfmt, or plain text.
+// ParseLine parses a single line in auto mode (JSON, logfmt with a standard
+// time/level/msg key, or plain text).
 func ParseLine(raw string) Entry {
+	return ParseLineWithFormat(raw, "auto")
+}
+
+// ParseLineWithFormat parses a single line according to format ("auto",
+// "json", or "logfmt"). In "logfmt" mode, any all-key=value line is parsed as
+// logfmt even without standard time/level/msg keys.
+func ParseLineWithFormat(raw, format string) Entry {
 	trimmed := strings.TrimSpace(raw)
-	if strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}") {
-		if e, ok := parseJSONLine(trimmed); ok {
+	switch format {
+	case "json":
+		if strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}") {
+			if e, ok := parseJSONLine(trimmed); ok {
+				e.Raw = raw
+				return e
+			}
+		}
+	case "logfmt":
+		if e, ok := parseLogfmtLine(trimmed, false); ok {
 			e.Raw = raw
 			return e
 		}
-	}
-	if e, ok := parseLogfmtLine(trimmed); ok {
-		e.Raw = raw
-		return e
+	default: // "auto"
+		if strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}") {
+			if e, ok := parseJSONLine(trimmed); ok {
+				e.Raw = raw
+				return e
+			}
+		}
+		if e, ok := parseLogfmtLine(trimmed, true); ok {
+			e.Raw = raw
+			return e
+		}
 	}
 	return Entry{
 		Raw:       raw,
@@ -318,23 +356,25 @@ func parseJSONLine(s string) (Entry, bool) {
 	return e, true
 }
 
-func parseLogfmtLine(s string) (Entry, bool) {
+func parseLogfmtLine(s string, requireStandardKey bool) (Entry, bool) {
 	pairs, ok := scanLogfmt(s)
 	if !ok || len(pairs) < 2 {
 		return Entry{}, false
 	}
-	// Require at least one recognized structured log key (time, level, or msg)
-	// so plain text containing incidental key=val tokens is not rewritten.
-	hasLogKey := false
-	for _, kv := range pairs {
-		lower := strings.ToLower(kv.k)
-		if timeKeys[lower] || levelKeys[lower] || msgKeys[lower] {
-			hasLogKey = true
-			break
+	if requireStandardKey {
+		// Require at least one recognized structured log key (time, level, or msg)
+		// so plain text containing incidental key=val tokens is not rewritten.
+		hasLogKey := false
+		for _, kv := range pairs {
+			lower := strings.ToLower(kv.k)
+			if timeKeys[lower] || levelKeys[lower] || msgKeys[lower] {
+				hasLogKey = true
+				break
+			}
 		}
-	}
-	if !hasLogKey {
-		return Entry{}, false
+		if !hasLogKey {
+			return Entry{}, false
+		}
 	}
 
 	e := Entry{
@@ -518,12 +558,16 @@ func FormatEntry(e Entry, color bool) string {
 }
 
 // sanitizeTerminal replaces ASCII/C1 control characters (including ESC 0x1B)
-// with visible escaped forms so untrusted log lines cannot inject terminal
-// escape or OSC sequences.
+// and non-printable / Unicode format (Cf, e.g. bidi U+202E) characters with
+// visible escaped forms so untrusted log lines cannot inject terminal escape
+// or bidi spoofing sequences.
 func sanitizeTerminal(s string) string {
+	isUnsafe := func(r rune) bool {
+		return r < 0x20 || r == 0x7F || (r >= 0x80 && r <= 0x9F) || !unicode.IsPrint(r) || unicode.Is(unicode.Cf, r)
+	}
 	needs := false
 	for _, r := range s {
-		if r < 0x20 || r == 0x7F || (r >= 0x80 && r <= 0x9F) {
+		if isUnsafe(r) {
 			needs = true
 			break
 		}
@@ -543,8 +587,14 @@ func sanitizeTerminal(s string) string {
 			b.WriteString(`\t`)
 		case r == 0x1B:
 			b.WriteString(`\x1b`)
-		case r < 0x20 || r == 0x7F || (r >= 0x80 && r <= 0x9F) || !unicode.IsPrint(r):
-			fmt.Fprintf(&b, `\x%02x`, r)
+		case isUnsafe(r):
+			if r <= 0xFF {
+				fmt.Fprintf(&b, `\x%02x`, r)
+			} else if r <= 0xFFFF {
+				fmt.Fprintf(&b, `\u%04x`, r)
+			} else {
+				fmt.Fprintf(&b, `\U%08x`, r)
+			}
 		default:
 			b.WriteRune(r)
 		}

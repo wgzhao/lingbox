@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptrace"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -186,15 +187,39 @@ func ParsePorts(spec string) ([]int, error) {
 	return ports, nil
 }
 
+// NormalizeScanHost validates and normalizes a port-scan target host:
+// rejects host:port inputs, unwraps bracketed IPv6 literals like "[::1]" to
+// "::1", and rejects malformed bracketed inputs.
+func NormalizeScanHost(host string) (string, error) {
+	h := strings.TrimSpace(host)
+	if h == "" {
+		return "", fmt.Errorf("host cannot be empty")
+	}
+	if _, _, err := net.SplitHostPort(h); err == nil {
+		return "", fmt.Errorf("target %q includes a port; omit the port when using -p/--ports", host)
+	}
+	if strings.HasPrefix(h, "[") || strings.HasSuffix(h, "]") {
+		if !strings.HasPrefix(h, "[") || !strings.HasSuffix(h, "]") {
+			return "", fmt.Errorf("malformed bracketed host %q", host)
+		}
+		inner := h[1 : len(h)-1]
+		addr, err := netip.ParseAddr(inner)
+		if err != nil || !addr.Is6() {
+			return "", fmt.Errorf("invalid bracketed IPv6 address %q", host)
+		}
+		return addr.String(), nil
+	}
+	return h, nil
+}
+
 // ScanPorts probes the given TCP ports on host concurrently and returns
 // results sorted by port number.
 func ScanPorts(ctx context.Context, host string, ports []int, timeout time.Duration, concurrency int) ([]PortResult, error) {
-	if host == "" {
-		return nil, fmt.Errorf("host cannot be empty")
+	normHost, err := NormalizeScanHost(host)
+	if err != nil {
+		return nil, err
 	}
-	if _, _, err := net.SplitHostPort(host); err == nil {
-		return nil, fmt.Errorf("target %q includes a port; omit the port when using -p/--ports", host)
-	}
+	host = normHost
 	if timeout <= 0 {
 		return nil, fmt.Errorf("timeout must be positive, got %s", timeout)
 	}
