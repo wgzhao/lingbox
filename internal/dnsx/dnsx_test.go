@@ -1,13 +1,16 @@
 package dnsx
 
 import (
+	"context"
 	"encoding/binary"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReverseAddr(t *testing.T) {
@@ -161,5 +164,93 @@ func TestParseRecordTypesAndDoHPresets(t *testing.T) {
 	got := CanonicalValues([]Record{{Value: "b"}, {Value: "a"}, {Value: "b"}})
 	if !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("CanonicalValues = %v", got)
+	}
+}
+
+func makeResponseForQuery(query []byte, flags uint16, qtypeOverride uint16, ip net.IP) []byte {
+	resp := make([]byte, len(query))
+	copy(resp, query)
+	binary.BigEndian.PutUint16(resp[2:4], flags)
+	if qtypeOverride != 0 {
+		// Overwrite QTYPE in question section (4 bytes from end of query).
+		binary.BigEndian.PutUint16(resp[len(resp)-4:len(resp)-2], qtypeOverride)
+	}
+	if ip != nil {
+		binary.BigEndian.PutUint16(resp[6:8], 1)
+		resp = append(resp, 0xC0, 0x0C)
+		resp = binary.BigEndian.AppendUint16(resp, TypeA)
+		resp = binary.BigEndian.AppendUint16(resp, 1)
+		resp = binary.BigEndian.AppendUint32(resp, 60)
+		resp = binary.BigEndian.AppendUint16(resp, 4)
+		resp = append(resp, ip.To4()...)
+	}
+	return resp
+}
+
+func TestQueryQTypeMismatchAndTCFallback(t *testing.T) {
+	// 1. QTYPE mismatch: asked AAAA, server responds with QTYPE=A -> error.
+	resMismatch := Query(context.Background(), QueryOptions{
+		Domain: "example.com",
+		Type:   TypeAAAA,
+		Server: "127.0.0.1:53",
+		udpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			return makeResponseForQuery(q, 0x8180, TypeA, nil), nil
+		},
+	})
+	if !strings.Contains(resMismatch.Error, "mismatched DNS response QTYPE") {
+		t.Errorf("expected QTYPE mismatch error, got %+v", resMismatch)
+	}
+
+	// 2. UDP TC=1 -> TCP fallback succeeds.
+	tcpCalled := false
+	resTCSuccess := Query(context.Background(), QueryOptions{
+		Domain: "example.com",
+		Type:   TypeA,
+		Server: "127.0.0.1:53",
+		udpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			return makeResponseForQuery(q, 0x8380, 0, nil), nil // TC=1
+		},
+		tcpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			tcpCalled = true
+			return makeResponseForQuery(q, 0x8180, 0, net.ParseIP("93.184.216.34")), nil
+		},
+	})
+	if !tcpCalled || resTCSuccess.Error != "" || len(resTCSuccess.Answers) != 1 || resTCSuccess.Answers[0].Value != "93.184.216.34" {
+		t.Errorf("TC fallback success failed: tcpCalled=%v res=%+v", tcpCalled, resTCSuccess)
+	}
+
+	// 3. UDP TC=1 -> TCP fallback fails -> error surfaced (not swallowed).
+	resTCFail := Query(context.Background(), QueryOptions{
+		Domain: "example.com",
+		Type:   TypeA,
+		Server: "127.0.0.1:53",
+		udpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			return makeResponseForQuery(q, 0x8380, 0, net.ParseIP("1.2.3.4")), nil // TC=1
+		},
+		tcpExchange: func(_ context.Context, _ string, _ []byte, _ time.Duration) ([]byte, error) {
+			return nil, errors.New("connection refused")
+		},
+	})
+	if !strings.Contains(resTCFail.Error, "TCP fallback failed") {
+		t.Errorf("expected TCP fallback failure error, got %+v", resTCFail)
+	}
+
+	// 4. UDP TC=1 cut off mid-RR (parseResponse would fail) still triggers TCP fallback.
+	midRRTCPCalled := false
+	resMidRR := Query(context.Background(), QueryOptions{
+		Domain: "example.com",
+		Type:   TypeA,
+		Server: "127.0.0.1:53",
+		udpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			full := makeResponseForQuery(q, 0x8380, 0, net.ParseIP("1.2.3.4")) // TC=1
+			return full[:len(full)-3], nil                                     // truncated mid-RDATA
+		},
+		tcpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			midRRTCPCalled = true
+			return makeResponseForQuery(q, 0x8180, 0, net.ParseIP("93.184.216.34")), nil
+		},
+	})
+	if !midRRTCPCalled || resMidRR.Error != "" || len(resMidRR.Answers) != 1 || resMidRR.Answers[0].Value != "93.184.216.34" {
+		t.Errorf("mid-RR TC fallback failed: tcpCalled=%v res=%+v", midRRTCPCalled, resMidRR)
 	}
 }

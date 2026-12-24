@@ -63,17 +63,29 @@ func TestDiffAndMask(t *testing.T) {
 	}
 
 	// Full masking without leaking prefix/suffix/length.
-	for _, k := range []string{"DB_PASSWORD", "API_KEY", "KEYBOARD_PASSWORD", "MY_SOCKET_TOKEN", "MY_SOCKET_SECRET", "MYSQL_PWD"} {
+	for _, k := range []string{
+		"DB_PASSWORD", "API_KEY", "KEYBOARD_PASSWORD", "KEYBOARD_API_KEY",
+		"MY_SOCKET_TOKEN", "MY_SOCKET_SECRET", "MY_SOCKET_PWD", "MYSQL_PWD",
+	} {
 		if got := MaskValue(k, "supersecret99"); got != "****" {
 			t.Errorf("MaskValue(%s) = %q, want ****", k, got)
 		}
 	}
-	// URL credentials redacted even on DATABASE_URL and with '@' inside password.
-	if got := MaskValue("DATABASE_URL", "postgres://admin:s3cr3t@db.internal:5432/app"); got != "postgres://****@db.internal:5432/app" {
-		t.Errorf("MaskValue(DATABASE_URL) = %q", got)
+	// URL credentials redacted even with '@', '/', or malformed percent-escapes.
+	urlCases := map[string]string{
+		"postgres://admin:s3cr3t@db.internal:5432/app": "postgres://****@db.internal:5432/app",
+		"postgres://user:pa@ss@host/db":                "postgres://****@host/db",
+		"postgres://user:secret@host/db%zz":            "postgres://****@host/db%zz",
+		"postgres://user:secret@host/db#frag%":         "postgres://****@host/db#frag%",
+		"postgres://user:pa/ss@host/db":                "postgres://****@host/db",
+		"https://medium.com/@author":                   "https://medium.com/@author",
+		"https://example.com:8443/images/@2x.png":      "https://example.com:8443/images/@2x.png",
+		"https://example.com/path:tag/@user":           "https://example.com/path:tag/@user",
 	}
-	if got := MaskValue("DATABASE_URL", "postgres://user:pa@ss@host/db"); got != "postgres://****@host/db" {
-		t.Errorf("MaskValue(DATABASE_URL with @) = %q, want postgres://****@host/db", got)
+	for in, want := range urlCases {
+		if got := MaskValue("DATABASE_URL", in); got != want {
+			t.Errorf("MaskValue(DATABASE_URL, %q) = %q, want %q", in, got, want)
+		}
 	}
 	// Benign variables not masked (including PWD / OLDPWD / SSH_AUTH_SOCK / KEYBOARD_LAYOUT).
 	for k, v := range map[string]string{

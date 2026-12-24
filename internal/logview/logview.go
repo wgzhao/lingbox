@@ -358,10 +358,13 @@ func parseJSONLine(s string) (Entry, bool) {
 
 func parseLogfmtLine(s string, requireStandardKey bool) (Entry, bool) {
 	pairs, ok := scanLogfmt(s)
-	if !ok || len(pairs) < 2 {
+	if !ok || len(pairs) == 0 {
 		return Entry{}, false
 	}
 	if requireStandardKey {
+		if len(pairs) < 2 {
+			return Entry{}, false
+		}
 		// Require at least one recognized structured log key (time, level, or msg)
 		// so plain text containing incidental key=val tokens is not rewritten.
 		hasLogKey := false

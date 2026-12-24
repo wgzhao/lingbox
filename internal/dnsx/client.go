@@ -55,6 +55,10 @@ type QueryOptions struct {
 	DoHURL  string // if set, queries via RFC 8484 DoH instead of UDP/TCP
 	UseTCP  bool
 	Timeout time.Duration
+
+	// Optional transport hooks for unit testing.
+	udpExchange func(ctx context.Context, server string, query []byte, timeout time.Duration) ([]byte, error)
+	tcpExchange func(ctx context.Context, server string, query []byte, timeout time.Duration) ([]byte, error)
 }
 
 // QueryResult holds the outcome of a single DNS query.
@@ -160,6 +164,15 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 		return res
 	}
 
+	udpFn := opts.udpExchange
+	if udpFn == nil {
+		udpFn = exchangeUDP
+	}
+	tcpFn := opts.tcpExchange
+	if tcpFn == nil {
+		tcpFn = exchangeTCP
+	}
+
 	start := time.Now()
 	var respBytes []byte
 	if opts.DoHURL != "" {
@@ -169,23 +182,15 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 		srv := normalizeServerAddr(opts.Server)
 		res.Server = srv
 		if opts.UseTCP {
-			respBytes, err = exchangeTCP(ctx, srv, pkt, timeout)
+			respBytes, err = tcpFn(ctx, srv, pkt, timeout)
 		} else {
-			respBytes, err = exchangeUDP(ctx, srv, pkt, timeout)
-			if err == nil {
-				needTCP := len(respBytes) >= udpMaxBuf
-				if !needTCP {
-					if msg, perr := parseResponse(respBytes); perr == nil && msg.Truncated {
-						needTCP = true
-					}
-				}
-				if needTCP {
-					tcpResp, terr := exchangeTCP(ctx, srv, pkt, timeout)
-					if terr != nil {
-						err = fmt.Errorf("UDP response truncated and TCP fallback failed: %w", terr)
-					} else {
-						respBytes = tcpResp
-					}
+			respBytes, err = udpFn(ctx, srv, pkt, timeout)
+			if err == nil && isHeaderTruncated(respBytes) {
+				tcpResp, terr := tcpFn(ctx, srv, pkt, timeout)
+				if terr != nil {
+					err = fmt.Errorf("UDP response truncated and TCP fallback failed: %w", terr)
+				} else {
+					respBytes = tcpResp
 				}
 			}
 		}
@@ -277,7 +282,20 @@ func EvaluateConsensus(results []*QueryResult) string {
 	return ConsensusConsistent
 }
 
-const udpMaxBuf = 4096
+// isHeaderTruncated checks the DNS response header QR=1 and TC=1 bits directly
+// before full body parsing, so responses cut off mid-RR still trigger TCP retry.
+func isHeaderTruncated(pkt []byte) bool {
+	if len(pkt) < 12 {
+		return false
+	}
+	flags := binary.BigEndian.Uint16(pkt[2:4])
+	return flags&0x8000 != 0 && flags&0x0200 != 0
+}
+
+// udpMaxBuf accommodates the maximum possible IPv4/IPv6 UDP payload so valid
+// large UDP responses (e.g. exact 4096-byte EDNS0 replies) are never falsely
+// treated as truncated.
+const udpMaxBuf = 65535
 
 func exchangeUDP(ctx context.Context, server string, query []byte, timeout time.Duration) ([]byte, error) {
 	dialer := &net.Dialer{Timeout: timeout}

@@ -96,14 +96,14 @@ func TestNumericTimestampsAndEscapeSanitization(t *testing.T) {
 		t.Fatalf("expected escaped \\u202e in output: %q", bidiOut)
 	}
 
-	// Custom-key-only logfmt works with explicit Format="logfmt".
+	// Custom-key-only (including single-pair) logfmt works with explicit Format="logfmt".
 	f, _ := ParseFieldFilter("service=orders")
 	var out bytes.Buffer
-	stats, err := Process(strings.NewReader("service=orders latency=420ms\n"), &out, Options{
+	stats, err := Process(strings.NewReader("service=orders latency=420ms\nservice=orders\n"), &out, Options{
 		Format: "logfmt",
 		Fields: []FieldFilter{f},
 	})
-	if err != nil || stats.ParsedLogfmt != 1 || stats.MatchedLines != 1 {
+	if err != nil || stats.ParsedLogfmt != 2 || stats.MatchedLines != 2 {
 		t.Fatalf("explicit logfmt failed: err=%v stats=%+v", err, stats)
 	}
 }
