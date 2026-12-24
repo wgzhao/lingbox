@@ -234,4 +234,23 @@ func TestQueryQTypeMismatchAndTCFallback(t *testing.T) {
 	if !strings.Contains(resTCFail.Error, "TCP fallback failed") {
 		t.Errorf("expected TCP fallback failure error, got %+v", resTCFail)
 	}
+
+	// 4. UDP TC=1 cut off mid-RR (parseResponse would fail) still triggers TCP fallback.
+	midRRTCPCalled := false
+	resMidRR := Query(context.Background(), QueryOptions{
+		Domain: "example.com",
+		Type:   TypeA,
+		Server: "127.0.0.1:53",
+		udpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			full := makeResponseForQuery(q, 0x8380, 0, net.ParseIP("1.2.3.4")) // TC=1
+			return full[:len(full)-3], nil                                     // truncated mid-RDATA
+		},
+		tcpExchange: func(_ context.Context, _ string, q []byte, _ time.Duration) ([]byte, error) {
+			midRRTCPCalled = true
+			return makeResponseForQuery(q, 0x8180, 0, net.ParseIP("93.184.216.34")), nil
+		},
+	})
+	if !midRRTCPCalled || resMidRR.Error != "" || len(resMidRR.Answers) != 1 || resMidRR.Answers[0].Value != "93.184.216.34" {
+		t.Errorf("mid-RR TC fallback failed: tcpCalled=%v res=%+v", midRRTCPCalled, resMidRR)
+	}
 }

@@ -79,6 +79,8 @@ func TestDiffAndMask(t *testing.T) {
 		"postgres://user:secret@host/db#frag%":         "postgres://****@host/db#frag%",
 		"postgres://user:pa/ss@host/db":                "postgres://****@host/db",
 		"https://medium.com/@author":                   "https://medium.com/@author",
+		"https://example.com:8443/images/@2x.png":      "https://example.com:8443/images/@2x.png",
+		"https://example.com/path:tag/@user":           "https://example.com/path:tag/@user",
 	}
 	for in, want := range urlCases {
 		if got := MaskValue("DATABASE_URL", in); got != want {

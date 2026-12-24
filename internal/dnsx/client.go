@@ -185,14 +185,12 @@ func Query(ctx context.Context, opts QueryOptions) *QueryResult {
 			respBytes, err = tcpFn(ctx, srv, pkt, timeout)
 		} else {
 			respBytes, err = udpFn(ctx, srv, pkt, timeout)
-			if err == nil {
-				if msg, perr := parseResponse(respBytes); perr == nil && msg.Truncated {
-					tcpResp, terr := tcpFn(ctx, srv, pkt, timeout)
-					if terr != nil {
-						err = fmt.Errorf("UDP response truncated and TCP fallback failed: %w", terr)
-					} else {
-						respBytes = tcpResp
-					}
+			if err == nil && isHeaderTruncated(respBytes) {
+				tcpResp, terr := tcpFn(ctx, srv, pkt, timeout)
+				if terr != nil {
+					err = fmt.Errorf("UDP response truncated and TCP fallback failed: %w", terr)
+				} else {
+					respBytes = tcpResp
 				}
 			}
 		}
@@ -282,6 +280,16 @@ func EvaluateConsensus(results []*QueryResult) string {
 		return ConsensusDiffers
 	}
 	return ConsensusConsistent
+}
+
+// isHeaderTruncated checks the DNS response header QR=1 and TC=1 bits directly
+// before full body parsing, so responses cut off mid-RR still trigger TCP retry.
+func isHeaderTruncated(pkt []byte) bool {
+	if len(pkt) < 12 {
+		return false
+	}
+	flags := binary.BigEndian.Uint16(pkt[2:4])
+	return flags&0x8000 != 0 && flags&0x0200 != 0
 }
 
 // udpMaxBuf accommodates the maximum possible IPv4/IPv6 UDP payload so valid

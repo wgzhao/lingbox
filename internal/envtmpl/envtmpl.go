@@ -5,6 +5,7 @@ package envtmpl
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -341,8 +342,12 @@ func redactURLCredentials(val string) (string, bool) {
 	}
 
 	// Fallback for unescaped '/' inside password before '@'
-	// (e.g. postgres://user:pa/ss@host/db), while avoiding false positives on
-	// benign URLs like https://medium.com/@author.
+	// (e.g. postgres://user:pa/ss@host/db). If url.Parse succeeds with no
+	// userinfo (e.g. https://example.com:8443/images/@2x.png or
+	// https://example.com/path:tag/@user), leave the URL intact.
+	if u, err := url.Parse(val); err == nil && u.User == nil {
+		return "", false
+	}
 	beforeQF := rest
 	if qf := strings.IndexAny(rest, "?#"); qf >= 0 {
 		beforeQF = rest[:qf]
