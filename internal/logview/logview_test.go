@@ -81,11 +81,30 @@ func TestNumericTimestampsAndEscapeSanitization(t *testing.T) {
 		}
 	}
 
-	// ANSI/OSC escape injection must be sanitized in formatted output.
+	// ANSI/OSC escape injection AND Unicode bidi (U+202E) must be sanitized.
 	evil := ParseLine(`{"level":"info","msg":"ok\u001b]52;c;ZWF2aWw=\u0007"}`)
 	rendered := FormatEntry(evil, false)
 	if strings.Contains(rendered, "\x1b") || strings.Contains(rendered, "\x07") {
 		t.Fatalf("unsanitized control chars in output: %q", rendered)
+	}
+	bidi := ParseLine("plain \u202e spoofed \u200b")
+	bidiOut := FormatEntry(bidi, false)
+	if strings.ContainsRune(bidiOut, '\u202e') || strings.ContainsRune(bidiOut, '\u200b') {
+		t.Fatalf("unsanitized bidi/Cf rune in output: %q", bidiOut)
+	}
+	if !strings.Contains(bidiOut, `\u202e`) {
+		t.Fatalf("expected escaped \\u202e in output: %q", bidiOut)
+	}
+
+	// Custom-key-only logfmt works with explicit Format="logfmt".
+	f, _ := ParseFieldFilter("service=orders")
+	var out bytes.Buffer
+	stats, err := Process(strings.NewReader("service=orders latency=420ms\n"), &out, Options{
+		Format: "logfmt",
+		Fields: []FieldFilter{f},
+	})
+	if err != nil || stats.ParsedLogfmt != 1 || stats.MatchedLines != 1 {
+		t.Fatalf("explicit logfmt failed: err=%v stats=%+v", err, stats)
 	}
 }
 

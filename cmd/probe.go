@@ -147,6 +147,18 @@ var probeCmd = &cobra.Command{
 			reportProbeError(cmd, asJSON, fmt.Errorf("invalid port %q", portStr))
 			return
 		}
+		if count <= 0 {
+			reportProbeError(cmd, asJSON, fmt.Errorf("--count must be positive, got %d", count))
+			return
+		}
+		if timeout <= 0 {
+			reportProbeError(cmd, asJSON, fmt.Errorf("--timeout must be positive, got %s", timeout))
+			return
+		}
+		if interval < 0 {
+			reportProbeError(cmd, asJSON, fmt.Errorf("--interval cannot be negative, got %s", interval))
+			return
+		}
 
 		if !asJSON {
 			fmt.Fprintf(cmd.OutOrStdout(), "TCPING %s:%d (count=%d, timeout=%s)\n", host, port, count, timeout)

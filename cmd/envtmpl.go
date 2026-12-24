@@ -105,11 +105,24 @@ with -o are created atomically with mode 0600.`,
 }
 
 func writeFileAtomicSecure(path string, data []byte) error {
+	target := path
+	if linfo, err := os.Lstat(path); err == nil && linfo.Mode()&os.ModeSymlink != 0 {
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			target = resolved
+		} else if linkDest, rerr := os.Readlink(path); rerr == nil {
+			if filepath.IsAbs(linkDest) {
+				target = linkDest
+			} else {
+				target = filepath.Join(filepath.Dir(path), linkDest)
+			}
+		}
+	}
+
 	mode := os.FileMode(0o600)
-	if info, err := os.Stat(path); err == nil {
+	if info, err := os.Stat(target); err == nil {
 		mode = info.Mode().Perm()
 	}
-	dir := filepath.Dir(path)
+	dir := filepath.Dir(target)
 	tmp, err := os.CreateTemp(dir, ".lingbox-envtmpl-*")
 	if err != nil {
 		return err
@@ -132,7 +145,7 @@ func writeFileAtomicSecure(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpPath, path); err != nil {
+	if err := os.Rename(tmpPath, target); err != nil {
 		return err
 	}
 	cleanup = false

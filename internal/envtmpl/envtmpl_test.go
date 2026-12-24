@@ -63,24 +63,28 @@ func TestDiffAndMask(t *testing.T) {
 	}
 
 	// Full masking without leaking prefix/suffix/length.
-	if got := MaskValue("DB_PASSWORD", "supersecret99"); got != "****" {
-		t.Errorf("MaskValue(DB_PASSWORD) = %q, want ****", got)
+	for _, k := range []string{"DB_PASSWORD", "API_KEY", "KEYBOARD_PASSWORD", "MY_SOCKET_TOKEN", "MY_SOCKET_SECRET", "MYSQL_PWD"} {
+		if got := MaskValue(k, "supersecret99"); got != "****" {
+			t.Errorf("MaskValue(%s) = %q, want ****", k, got)
+		}
 	}
-	if got := MaskValue("API_KEY", "sk-12345678"); got != "****" {
-		t.Errorf("MaskValue(API_KEY) = %q, want ****", got)
-	}
-	// URL credentials redacted even on DATABASE_URL / REDIS_URL.
+	// URL credentials redacted even on DATABASE_URL and with '@' inside password.
 	if got := MaskValue("DATABASE_URL", "postgres://admin:s3cr3t@db.internal:5432/app"); got != "postgres://****@db.internal:5432/app" {
 		t.Errorf("MaskValue(DATABASE_URL) = %q", got)
 	}
-	// Benign variables not masked.
-	if got := MaskValue("KEYBOARD_LAYOUT", "us"); got != "us" {
-		t.Errorf("MaskValue(KEYBOARD_LAYOUT) = %q, want us", got)
+	if got := MaskValue("DATABASE_URL", "postgres://user:pa@ss@host/db"); got != "postgres://****@host/db" {
+		t.Errorf("MaskValue(DATABASE_URL with @) = %q, want postgres://****@host/db", got)
 	}
-	if got := MaskValue("SSH_AUTH_SOCK", "/tmp/ssh.sock"); got != "/tmp/ssh.sock" {
-		t.Errorf("MaskValue(SSH_AUTH_SOCK) = %q", got)
-	}
-	if got := MaskValue("APP_ENV", "production"); got != "production" {
-		t.Errorf("MaskValue(APP_ENV) = %q, want production", got)
+	// Benign variables not masked (including PWD / OLDPWD / SSH_AUTH_SOCK / KEYBOARD_LAYOUT).
+	for k, v := range map[string]string{
+		"PWD":             "/home/ai",
+		"OLDPWD":          "/tmp",
+		"KEYBOARD_LAYOUT": "us",
+		"SSH_AUTH_SOCK":   "/tmp/ssh.sock",
+		"APP_ENV":         "production",
+	} {
+		if got := MaskValue(k, v); got != v {
+			t.Errorf("MaskValue(%s) = %q, want %q", k, got, v)
+		}
 	}
 }

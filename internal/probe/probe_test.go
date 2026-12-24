@@ -34,6 +34,12 @@ func TestValidationErrors(t *testing.T) {
 	if _, err := ScanPorts(context.Background(), "example.com:443", []int{80}, time.Second, 10); err == nil {
 		t.Error("expected error when host includes port")
 	}
+	if got, err := NormalizeScanHost("[::1]"); err != nil || got != "::1" {
+		t.Errorf("NormalizeScanHost([::1]) = %q, %v; want ::1", got, err)
+	}
+	if _, err := NormalizeScanHost("[not-an-ip]"); err == nil {
+		t.Error("expected error for malformed bracketed host")
+	}
 	if _, err := ScanPorts(context.Background(), "example.com", []int{80}, time.Second, 0); err == nil {
 		t.Error("expected error for concurrency=0")
 	}
