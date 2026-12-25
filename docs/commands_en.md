@@ -8,11 +8,11 @@ Detailed flags and examples for every `lingbox` subcommand. Run `lingbox shell a
 
 - **General**: [General Help](#general-help)
 - **Encoding & Security**: [URL Encoding/Decoding](#url-encodingdecoding) · [Base64 Encoding/Decoding](#base64-encodingdecoding) · [Hashing (hash)](#hashing-hash) · [JWT Decoding (jwt)](#jwt-decoding-jwt) · [One-Time Passwords (otp)](#one-time-passwords-otp) · [BCrypt Password Hashing](#bcrypt-password-hashing) · [Unicode Encoding/Decoding](#unicode-encodingdecoding)
-- **Generators & Calculators**: [Password Generation](#password-generation) · [UUID Generation](#uuid-generation) · [QR Code Generation](#qr-code-generation) · [QR Code Decoding (qrdecode)](#qr-code-decoding-qrdecode) · [Color Conversion](#color-conversion)
+- **Generators & Calculators**: [Password Generation](#password-generation) · [UUID Generation](#uuid-generation) · [QR Code (qr)](#qr-code-qr) · [Color Conversion](#color-conversion)
 - **Formats & Config**: [Format Conversion (convert)](#format-conversion-convert) · [JSON Tools (json)](#json-tools-json) · [Text Transforms (text)](#text-transforms-text) · [DBF File Reading (dbf)](#dbf-file-reading-dbf) · [Semantic Config Diff (sdiff)](#semantic-config-diff-sdiff) · [Environment Templates & .env Utilities (envtmpl)](#environment-templates--env-utilities-envtmpl--dotenv--envsubst)
 - **Date, Time & Scheduling**: [Date & Timestamp (date)](#date--timestamp-date) · [Chinese Lunar Calendar (date lunar)](#chinese-lunar-calendar-date-lunar) · [Cron Expressions (cron)](#cron-expressions-cron)
 - **Terminal & Chinese Utilities**: [Terminal Image Display (imgcat)](#terminal-image-display-imgcat) · [Clipboard Copy (copy / clip)](#clipboard-copy-copy--clip) · [Chinese Numerals (cnnum)](#chinese-numerals-cnnum) · [Chinese ID Card (idcard)](#chinese-id-card-idcard)
-- **Network & Ops**: [SSL Certificate Tools (ssl)](#ssl-certificate-tools-ssl) · [IPv4/IPv6 Subnet & CIDR Tools (ipcalc)](#ipv4ipv6-subnet-calculator--cidr-tools-ipcalc) · [Temporary Web Server (webserver)](#temporary-web-server-webserver) · [IP Geolocation (ipgeo)](#ip-geolocation-ipgeo) · [Network Connectivity Probe (probe)](#network-connectivity-probe-probe--tcping) · [DNS Lookup & Multi-Resolver Compare (dns)](#dns-lookup--multi-resolver-compare-dns--dig) · [Lightweight HTTP Load Tester (httpbench)](#lightweight-http-load-tester-httpbench--bench) · [Local Listening Ports & Connection Stats (ports)](#local-listening-ports--connection-stats-ports)
+- **Network & Ops**: [SSL Certificate Tools (ssl)](#ssl-certificate-tools-ssl) · [IPv4/IPv6 Subnet & CIDR Tools (ipcalc)](#ipv4ipv6-subnet-calculator--cidr-tools-ipcalc) · [Temporary Web Server (webserver)](#temporary-web-server-webserver) · [IP Geolocation (ipgeo)](#ip-geolocation-ipgeo) · [Network Connectivity Probe (probe)](#network-connectivity-probe-probe--tcping) · [DNS Lookup & Multi-Resolver Compare (dns)](#dns-lookup--multi-resolver-compare-dns--dig) · [Local Listening Ports & Connection Stats (ports)](#local-listening-ports--connection-stats-ports)
 
 ## General Help
 
@@ -114,27 +114,23 @@ cat token.txt | ./lingbox jwt --secret mysecret
 ./lingbox bcrypt -v mypassword '$2a$12$...'
 ```
 
-## QR Code Generation
+## QR Code (qr)
 
 ```bash
 # Generate a QR code (default: qrcode.png, 300x300)
-./lingbox qrcode 'https://example.com'
+./lingbox qr encode 'https://example.com'
 
 # Custom output file and size
-./lingbox qrcode 'Hello World' -o mycode.png -s 500
+./lingbox qr encode 'Hello World' -o mycode.png -s 500
 
 # Different format
-./lingbox qrcode 'Test' -o mycode.jpg -f JPG
-```
+./lingbox qr encode 'Test' -o mycode.jpg -f JPG
 
-## QR Code Decoding (qrdecode)
-
-```bash
 # Decode a QR code image
-./lingbox qrdecode qrcode.png
+./lingbox qr decode qrcode.png
 
 # Decode from stdin
-cat qrcode.png | ./lingbox qrdecode
+cat qrcode.png | ./lingbox qr decode
 ```
 
 ## Password Generation
@@ -771,24 +767,6 @@ propagation delays or split-horizon differences.
 # Compare across AliDNS, DNSPod, 114DNS, Cloudflare, and Google concurrently
 ./lingbox dns example.com --compare
 ./lingbox dns example.com AAAA --compare --json
-```
-
-## Lightweight HTTP Load Tester (httpbench / bench)
-
-Concurrent HTTP/HTTPS benchmark reporting QPS, status code distribution,
-P50/P90/P95/P99 latencies, and an ASCII latency histogram. Supports fixed
-request count (`-n`) or duration (`-z`).
-
-```bash
-# 200 requests with 20 concurrent workers
-./lingbox httpbench https://example.com -n 200 -c 20
-
-# Run for a fixed 10-second duration
-./lingbox httpbench http://127.0.0.1:8080/health -z 10s -c 16
-
-# POST JSON with insecure TLS and JSON report output
-./lingbox httpbench https://api.example.com/v1/echo -X POST \
-  -H "Content-Type: application/json" -d '{"ok":true}' -k -n 50 --json
 ```
 
 ## Local Listening Ports & Connection Stats (ports)

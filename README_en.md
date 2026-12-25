@@ -48,14 +48,14 @@ For Homebrew or source installs, run `lingbox shell install` once to add the
 
 ## Features
 
-- **Network & Ops**: TCP ping & HTTP timing breakdown (`probe`), pure-Go DNS/DoH & multi-resolver compare (`dns`), HTTP load tester (`httpbench`), cross-platform listening ports (`ports`), SSL batch expiry check & TLS scan (`ssl`), IPv4/IPv6 CIDR tools (`ipcalc`), offline IP geolocation (`ipgeo`), temp HTTP/HTTPS server with upload & webhook echo (`webserver`), Cron with Quartz & overlap checks (`cron`)
+- **Network & Ops**: TCP ping & HTTP timing breakdown (`probe`), pure-Go DNS/DoH & multi-resolver compare (`dns`), cross-platform listening ports & TCP stats (`ports`), SSL batch expiry check & TLS scan (`ssl`), IPv4/IPv6 CIDR tools (`ipcalc`), offline IP geolocation (`ipgeo`), temp HTTP/HTTPS server with upload & webhook echo (`webserver`), Cron with Quartz & overlap checks (`cron`)
 - **Configs & Text**: Semantic diff for JSON/YAML/TOML/INI/`.env` (`sdiff`), enhanced `envsubst` & secret-masked `.env` tools (`envtmpl`), 7-format converter (`convert`), JSON format/verify/get (`json`), text transforms & DBF reader
-- **Terminal & SSH Productivity**: Cross-platform & SSH OSC 52 clipboard copy (`copy`), inline terminal images (`imgcat`), QR code generation & decoding (`qrcode`/`qrdecode`)
+- **Terminal & SSH Productivity**: Cross-platform & SSH OSC 52 clipboard copy (`copy`), inline terminal images (`imgcat`), QR code generation & decoding (`qr`)
 - **Encoding & Security**: URL, Base64, Unicode, Hash/HMAC (including SM3), JWT verification, TOTP/HOTP, BCrypt
 - **Chinese Offline Data**: Lunar calendar/solar terms/sexagenary cycle, ID card check & generate, Chinese numerals & RMB uppercase
 - **Generators & Calculators**: Secure passwords, UUIDs (v1/v4/v7), date & timestamp tools, base & color conversion
 
-See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 33 functional subcommands and `lb*` aliases.
+See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 31 functional subcommands and `lb*` aliases.
 
 ## Requirements
 
@@ -106,7 +106,7 @@ The contract is launcher-independent; uTools and Raycast adapters can reuse
 
 ## Highlights
 
-Full flags and examples for all 33 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
+Full flags and examples for all 31 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
 
 ### Clipboard Copy over SSH (`copy` / `lbcp`)
 
@@ -118,15 +118,14 @@ lbcp ~/.ssh/id_ed25519.pub
 pwd | lbcp -t
 ```
 
-### Zero-Dep Network Troubleshooting (`probe` / `dns` / `httpbench` / `ports`)
+### Zero-Dep Network Troubleshooting (`probe` / `dns` / `ports`)
 
-Diagnose connectivity inside minimal containers or jumpboxes without `nc`, `dig`, `curl`, `hey`, or `ss`:
+Diagnose connectivity inside minimal containers or jumpboxes without `nc`, `dig`, `curl`, or `ss`:
 
 ```bash
 lbprobe https://example.com              # HTTP/HTTPS timing breakdown (DNS/TCP/TLS/TTFB)
 lbprobe example.com -p 22,80,443,6379    # concurrent multi-port scan
 lbdns example.com --compare              # compare AliDNS/DNSPod/114/Cloudflare/Google
-lbbench https://example.com -n 200 -c 20 # lightweight load test (QPS + P95/P99 + histogram)
 lbports 8080                             # cross-platform lookup for port 8080 owner
 lbports stats 80 443 --ips               # TCP state & remote IP connection stats by port
 ```
@@ -173,7 +172,7 @@ lbcn 12345.67 -u
 
 ## Shell Integration
 
-`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 33
+`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 31
 functional subcommands (such as `lbcp`, `lbws`, `lbip`, `lbqr`), and loads tab
 completion in your login shell's startup file (`~/.bashrc`, `~/.zshrc`, or
 `~/.config/fish/config.fish`). The install script runs this automatically; for
@@ -257,7 +256,6 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `dns` | `lbdns` | Pure-Go DNS/DoH lookup & resolver compare | `lbdns example.com --compare` |
 | `envtmpl` | `lbenv` | Template expansion, `.env` diff & masked show | `lbenv show -g DB_` |
 | `hash` | `lbhash` | Hash/HMAC (md5, sha*, sm3, crc32) | `lbhash -a sha256 abc` |
-| `httpbench` | `lbbench` | Lightweight concurrent HTTP/HTTPS load tester | `lbbench https://example.com -n 100 -c 10` |
 | `idcard` | `lbid` | Chinese ID card validation & generation | `lbid validate 11010519491231002X` |
 | `imgcat` | `lbimg` | Terminal image display | `lbimg photo.jpg` |
 | `ipcalc` | `lbipc` | IPv4 subnet calculator | `lbipc 192.168.0.1/24` |
@@ -268,8 +266,7 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `password` | `lbpwd` | Password generator | `lbpwd -l 24 -c 5` |
 | `ports` | `lbports` | Local listening ports & TCP state/IP connection stats | `lbports stats 80 -i` |
 | `probe` | `lbprobe` | TCP ping, port scan & HTTP timing breakdown | `lbprobe https://example.com` |
-| `qrcode` | `lbqr` | QR code generation | `lbqr 'text' -o qr.png` |
-| `qrdecode` | `lbqrd` | QR code decoding | `lbqrd qr.png` |
+| `qr` | `lbqr` | QR code generation & decoding | `lbqr encode 'text' -o qr.png` |
 | `sdiff` | `lbsdiff` | Semantic diff for JSON/YAML/TOML/INI/`.env` | `lbsdiff prod.yaml staging.yaml` |
 | `ssl` | `lbssl` | SSL certificate inspection & TLS scan | `lbssl host www.baidu.com` |
 | `text` | `lbtxt` | Text case/escape/stats | `lbtxt snake 'Hello World'` |

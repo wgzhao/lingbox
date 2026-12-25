@@ -8,11 +8,11 @@
 
 - **基础**：[查看帮助](#查看帮助)
 - **编码与安全**：[URL 编码/解码](#url-编码解码) · [Base64 编码/解码](#base64-编码解码) · [哈希计算 (hash)](#哈希计算-hash) · [JWT 解析 (jwt)](#jwt-解析-jwt) · [一次性密码 (otp)](#一次性密码-otp) · [BCrypt 密码哈希](#bcrypt-密码哈希) · [Unicode 编解码](#unicode-编解码)
-- **生成与计算**：[密码生成](#密码生成) · [UUID 生成](#uuid-生成) · [二维码生成](#二维码生成) · [二维码解码 (qrdecode)](#二维码解码-qrdecode) · [颜色转换](#颜色转换) · [进制转换](#进制转换)
+- **生成与计算**：[密码生成](#密码生成) · [UUID 生成](#uuid-生成) · [二维码生成与解码 (qr)](#二维码生成与解码-qr) · [颜色转换](#颜色转换) · [进制转换](#进制转换)
 - **格式与配置**：[格式转换 (convert)](#格式转换-convert) · [JSON 工具 (json)](#json-工具-json) · [文本转换 (text)](#文本转换-text) · [DBF 文件读取 (dbf)](#dbf-文件读取-dbf) · [结构化配置语义对比 (sdiff)](#结构化配置语义对比-sdiff) · [环境变量模板与 .env 工具 (envtmpl)](#环境变量模板与-env-工具-envtmpl--dotenv--envsubst)
 - **时间与调度**：[日期计算](#日期计算) · [农历 (date lunar)](#农历-date-lunar) · [Cron 表达式 (cron)](#cron-表达式-cron)
 - **终端与本土工具**：[终端图片显示 (imgcat)](#终端图片显示-imgcat) · [剪贴板复制 (copy / clip)](#剪贴板复制-copy--clip) · [中文数字 (cnnum)](#中文数字-cnnum) · [身份证 (idcard)](#身份证-idcard)
-- **网络与运维**：[SSL 工具 (ssl)](#ssl-工具-ssl) · [IPv4/IPv6 子网与 CIDR (ipcalc)](#ipv4ipv6-子网计算与-cidr-工具-ipcalc) · [临时 Web 服务器 (webserver)](#临时-web-服务器-webserver) · [IP 归属地查询 (ipgeo)](#ip-归属地查询-ipgeo) · [网络连通性探测 (probe)](#网络连通性探测-probe--tcping) · [DNS 查询与多上游对比 (dns)](#dns-查询与多上游对比-dns--dig) · [轻量 HTTP 压测 (httpbench)](#轻量-http-压测-httpbench--bench) · [本机监听端口与连接统计 (ports)](#本机监听端口与连接统计-ports)
+- **网络与运维**：[SSL 工具 (ssl)](#ssl-工具-ssl) · [IPv4/IPv6 子网与 CIDR (ipcalc)](#ipv4ipv6-子网计算与-cidr-工具-ipcalc) · [临时 Web 服务器 (webserver)](#临时-web-服务器-webserver) · [IP 归属地查询 (ipgeo)](#ip-归属地查询-ipgeo) · [网络连通性探测 (probe)](#网络连通性探测-probe--tcping) · [DNS 查询与多上游对比 (dns)](#dns-查询与多上游对比-dns--dig) · [本机监听端口与连接统计 (ports)](#本机监听端口与连接统计-ports)
 
 ## 查看帮助
 
@@ -114,27 +114,23 @@ cat token.txt | ./lingbox jwt --secret mysecret
 ./lingbox bcrypt -v mypassword '$2a$12$...'
 ```
 
-## 二维码生成
+## 二维码生成与解码 (qr)
 
 ```bash
 # 生成二维码（默认: qrcode.png, 300x300）
-./lingbox qrcode 'https://example.com'
+./lingbox qr encode 'https://example.com'
 
 # 自定义输出文件和尺寸
-./lingbox qrcode 'Hello World' -o mycode.png -s 500
+./lingbox qr encode 'Hello World' -o mycode.png -s 500
 
 # 不同图片格式
-./lingbox qrcode 'Test' -o mycode.jpg -f JPG
-```
+./lingbox qr encode 'Test' -o mycode.jpg -f JPG
 
-## 二维码解码 (qrdecode)
-
-```bash
 # 解码二维码图片
-./lingbox qrdecode qrcode.png
+./lingbox qr decode qrcode.png
 
 # 从标准输入读取图片
-cat qrcode.png | ./lingbox qrdecode
+cat qrcode.png | ./lingbox qr decode
 ```
 
 ## 密码生成
@@ -763,23 +759,6 @@ DNS-over-HTTPS（DoH），覆盖 A/AAAA/CNAME/MX/TXT/NS/SOA/PTR/SRV/CAA
 # 多公共 DNS 并行对比（阿里 / 腾讯 DNSPod / 114 / Cloudflare / Google）
 ./lingbox dns example.com --compare
 ./lingbox dns example.com AAAA --compare --json
-```
-
-## 轻量 HTTP 压测 (httpbench / bench)
-
-纯 Go 并发 HTTP/HTTPS 压测工具，输出 QPS、状态码分布、P50/P90/P95/P99
-延迟与 ASCII 延迟直方图，支持按请求总数（`-n`）或持续时间（`-z`）压测。
-
-```bash
-# 20 并发发送 200 次请求
-./lingbox httpbench https://example.com -n 200 -c 20
-
-# 按持续时间压测 10 秒
-./lingbox httpbench http://127.0.0.1:8080/health -z 10s -c 16
-
-# POST JSON 并跳过证书校验，输出 JSON 报告
-./lingbox httpbench https://api.example.com/v1/echo -X POST \
-  -H "Content-Type: application/json" -d '{"ok":true}' -k -n 50 --json
 ```
 
 ## 本机监听端口与连接统计 (ports)

@@ -51,7 +51,7 @@ Example: `cmd/url.go` parses `-e`/`-d` flags and calls `url.Encode()`/`url.Decod
 
 ### Entry Point
 
-`main.go` calls `cmd.Execute()` — the root Cobra command which adds all subcommands (`url`, `base64`, `hash`, `jwt`, `otp`, `base`, `bcrypt`, `qrcode`, `qrdecode`, `password`, `uuid`, `date`, `cron`, `json`, `convert`, `unicode`, `text`, `cnnum`, `idcard`, `color`, `ssl`, `ipcalc`, `webserver`, `dbf`, `ipgeo`, `shell`).
+`main.go` calls `cmd.Execute()` — the root Cobra command which adds all subcommands (`url`, `base64`, `hash`, `jwt`, `otp`, `base`, `bcrypt`, `qr`, `password`, `uuid`, `date`, `cron`, `json`, `convert`, `unicode`, `text`, `cnnum`, `idcard`, `color`, `ssl`, `ipcalc`, `webserver`, `dbf`, `ipgeo`, `shell`).
 
 ### Dependencies
 
@@ -84,8 +84,7 @@ cmd/
   otp.go                 # TOTP/HOTP generation
   baseconv.go            # Number base conversion
   bcrypt.go              # BCrypt hash/verify
-  qrcode.go              # QR code generation
-  qrdecode.go            # QR code decoding
+  qr.go                  # QR code generation & decoding (encode/decode)
   password.go            # Password generation
   uuid.go                # UUID generation (v1, v4, v7)
   datecalc.go            # Date tools: add/diff/ts
