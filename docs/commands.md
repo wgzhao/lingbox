@@ -9,7 +9,7 @@
 - **基础**：[查看帮助](#查看帮助)
 - **编码与安全**：[URL 编码/解码](#url-编码解码) · [Base64 编码/解码](#base64-编码解码) · [哈希计算 (hash)](#哈希计算-hash) · [JWT 解析 (jwt)](#jwt-解析-jwt) · [一次性密码 (otp)](#一次性密码-otp) · [BCrypt 密码哈希](#bcrypt-密码哈希) · [Unicode 编解码](#unicode-编解码)
 - **生成与计算**：[密码生成](#密码生成) · [UUID 生成](#uuid-生成) · [二维码生成](#二维码生成) · [二维码解码 (qrdecode)](#二维码解码-qrdecode) · [颜色转换](#颜色转换) · [进制转换](#进制转换)
-- **格式、日志与配置**：[格式转换 (convert)](#格式转换-convert) · [JSON 工具 (json)](#json-工具-json) · [文本转换 (text)](#文本转换-text) · [DBF 文件读取 (dbf)](#dbf-文件读取-dbf) · [结构化日志查看与统计 (logview)](#结构化日志查看与统计-logview--logfmt--log) · [结构化配置语义对比 (sdiff)](#结构化配置语义对比-sdiff) · [环境变量模板与 .env 工具 (envtmpl)](#环境变量模板与-env-工具-envtmpl--dotenv--envsubst)
+- **格式与配置**：[格式转换 (convert)](#格式转换-convert) · [JSON 工具 (json)](#json-工具-json) · [文本转换 (text)](#文本转换-text) · [DBF 文件读取 (dbf)](#dbf-文件读取-dbf) · [结构化配置语义对比 (sdiff)](#结构化配置语义对比-sdiff) · [环境变量模板与 .env 工具 (envtmpl)](#环境变量模板与-env-工具-envtmpl--dotenv--envsubst)
 - **时间与调度**：[日期计算](#日期计算) · [农历 (date lunar)](#农历-date-lunar) · [Cron 表达式 (cron)](#cron-表达式-cron)
 - **终端与本土工具**：[终端图片显示 (imgcat)](#终端图片显示-imgcat) · [剪贴板复制 (copy / clip)](#剪贴板复制-copy--clip) · [中文数字 (cnnum)](#中文数字-cnnum) · [身份证 (idcard)](#身份证-idcard)
 - **网络与运维**：[SSL 工具 (ssl)](#ssl-工具-ssl) · [IPv4/IPv6 子网与 CIDR (ipcalc)](#ipv4ipv6-子网计算与-cidr-工具-ipcalc) · [临时 Web 服务器 (webserver)](#临时-web-服务器-webserver) · [IP 归属地查询 (ipgeo)](#ip-归属地查询-ipgeo) · [网络连通性探测 (probe)](#网络连通性探测-probe--tcping) · [DNS 查询与多上游对比 (dns)](#dns-查询与多上游对比-dns--dig) · [轻量 HTTP 压测 (httpbench)](#轻量-http-压测-httpbench--bench) · [本机监听端口与连接统计 (ports)](#本机监听端口与连接统计-ports)
@@ -819,26 +819,6 @@ macOS 使用系统自带 `lsof`/`netstat`，Windows 使用 `netstat`/`tasklist`�
 
 # 输出机器可读 JSON
 ./lingbox ports stats 80 443 -i --json
-```
-
-## 结构化日志查看与统计 (logview / logfmt / log)
-
-从 stdin 管道或文件读取 JSON / logfmt 日志，自动按级别着色、格式化时间戳、
-支持按最低日志级别（`--level`）、字段键值（`-f key=val` / `-f key!=val`）
-与关键字（`-g`）过滤，并可用 `--stats` 汇总级别计数、HTTP 状态码分布与
-Top 错误消息。
-
-```bash
-# 管道实时高亮查看 JSON / logfmt 日志
-kubectl logs -f deploy/api | ./lingbox logview
-tail -f app.log | ./lingbox logview --level warn
-
-# 按字段过滤（支持 = 与 !=）
-./lingbox logview app.log -f service=orders -f env!=dev
-
-# 统计日志级别、HTTP 状态码分布与高频错误
-./lingbox logview app.log --stats
-./lingbox logview app.log --stats --json
 ```
 
 ## 结构化配置语义对比 (sdiff)

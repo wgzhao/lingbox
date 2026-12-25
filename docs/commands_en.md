@@ -9,7 +9,7 @@ Detailed flags and examples for every `lingbox` subcommand. Run `lingbox shell a
 - **General**: [General Help](#general-help)
 - **Encoding & Security**: [URL Encoding/Decoding](#url-encodingdecoding) · [Base64 Encoding/Decoding](#base64-encodingdecoding) · [Hashing (hash)](#hashing-hash) · [JWT Decoding (jwt)](#jwt-decoding-jwt) · [One-Time Passwords (otp)](#one-time-passwords-otp) · [BCrypt Password Hashing](#bcrypt-password-hashing) · [Unicode Encoding/Decoding](#unicode-encodingdecoding)
 - **Generators & Calculators**: [Password Generation](#password-generation) · [UUID Generation](#uuid-generation) · [QR Code Generation](#qr-code-generation) · [QR Code Decoding (qrdecode)](#qr-code-decoding-qrdecode) · [Color Conversion](#color-conversion)
-- **Formats, Logs & Config**: [Format Conversion (convert)](#format-conversion-convert) · [JSON Tools (json)](#json-tools-json) · [Text Transforms (text)](#text-transforms-text) · [DBF File Reading (dbf)](#dbf-file-reading-dbf) · [Structured Log Viewer & Stats (logview)](#structured-log-viewer--stats-logview--logfmt--log) · [Semantic Config Diff (sdiff)](#semantic-config-diff-sdiff) · [Environment Templates & .env Utilities (envtmpl)](#environment-templates--env-utilities-envtmpl--dotenv--envsubst)
+- **Formats & Config**: [Format Conversion (convert)](#format-conversion-convert) · [JSON Tools (json)](#json-tools-json) · [Text Transforms (text)](#text-transforms-text) · [DBF File Reading (dbf)](#dbf-file-reading-dbf) · [Semantic Config Diff (sdiff)](#semantic-config-diff-sdiff) · [Environment Templates & .env Utilities (envtmpl)](#environment-templates--env-utilities-envtmpl--dotenv--envsubst)
 - **Date, Time & Scheduling**: [Date & Timestamp (date)](#date--timestamp-date) · [Chinese Lunar Calendar (date lunar)](#chinese-lunar-calendar-date-lunar) · [Cron Expressions (cron)](#cron-expressions-cron)
 - **Terminal & Chinese Utilities**: [Terminal Image Display (imgcat)](#terminal-image-display-imgcat) · [Clipboard Copy (copy / clip)](#clipboard-copy-copy--clip) · [Chinese Numerals (cnnum)](#chinese-numerals-cnnum) · [Chinese ID Card (idcard)](#chinese-id-card-idcard)
 - **Network & Ops**: [SSL Certificate Tools (ssl)](#ssl-certificate-tools-ssl) · [IPv4/IPv6 Subnet & CIDR Tools (ipcalc)](#ipv4ipv6-subnet-calculator--cidr-tools-ipcalc) · [Temporary Web Server (webserver)](#temporary-web-server-webserver) · [IP Geolocation (ipgeo)](#ip-geolocation-ipgeo) · [Network Connectivity Probe (probe)](#network-connectivity-probe-probe--tcping) · [DNS Lookup & Multi-Resolver Compare (dns)](#dns-lookup--multi-resolver-compare-dns--dig) · [Lightweight HTTP Load Tester (httpbench)](#lightweight-http-load-tester-httpbench--bench) · [Local Listening Ports & Connection Stats (ports)](#local-listening-ports--connection-stats-ports)
@@ -829,26 +829,6 @@ directly on Linux (no `ss`/`netstat`/`lsof` needed in minimal containers), uses
 
 # Output machine-readable JSON
 ./lingbox ports stats 80 443 -i --json
-```
-
-## Structured Log Viewer & Stats (logview / logfmt / log)
-
-Read JSON or logfmt log streams from stdin or a file, colorize severity levels
-and timestamps, filter by minimum level (`--level`), structured fields
-(`-f key=val` / `-f key!=val`), or substring (`-g`), or summarize level counts,
-HTTP status codes, and top error messages with `--stats`.
-
-```bash
-# Live colorized log streaming
-kubectl logs -f deploy/api | ./lingbox logview
-tail -f app.log | ./lingbox logview --level warn
-
-# Filter by structured fields (= and !=)
-./lingbox logview app.log -f service=orders -f env!=dev
-
-# Summarize levels, HTTP status codes, and top errors
-./lingbox logview app.log --stats
-./lingbox logview app.log --stats --json
 ```
 
 ## Semantic Config Diff (sdiff)

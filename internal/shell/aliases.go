@@ -35,7 +35,6 @@ var SubcommandAliases = []Alias{
 	{Name: "lbip", Command: "ipgeo"},
 	{Name: "lbjson", Command: "json"},
 	{Name: "lbjwt", Command: "jwt"},
-	{Name: "lblog", Command: "logview"},
 	{Name: "lbotp", Command: "otp"},
 	{Name: "lbpwd", Command: "password"},
 	{Name: "lbports", Command: "ports"},
