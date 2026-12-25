@@ -48,13 +48,13 @@ Tab 补全（设置 `LINGBOX_NO_SHELL_SETUP=1` 可跳过）。
 ## 功能特性
 
 - **网络排查与运维**：TCP 拨测与 HTTP 耗时拆解（`probe`）、纯 Go DNS/DoH 与多上游对比（`dns`）、轻量 HTTP 压测（`httpbench`）、本机监听端口查看（`ports`）、SSL 证书批量巡检与 TLS 扫描（`ssl`）、IPv4/IPv6 子网与 CIDR 冲突检测（`ipcalc`）、离线 IP 归属地（`ipgeo`）、临时 HTTP/HTTPS 服务与 Webhook 抓包（`webserver`）、Cron 解释与冲突检查（`cron`）
-- **日志、配置与文本**：JSON/logfmt 日志实时着色与统计（`logview`）、JSON/YAML/TOML/INI/`.env` 语义 Diff（`sdiff`）、模板变量渲染与脱敏 `.env` 工具（`envtmpl`）、七格式互转（`convert`）、JSON 格式化校验与路径提取（`json`）、文本变换与 DBF 读取
+- **配置与文本**：JSON/YAML/TOML/INI/`.env` 语义 Diff（`sdiff`）、模板变量渲染与脱敏 `.env` 工具（`envtmpl`）、七格式互转（`convert`）、JSON 格式化校验与路径提取（`json`）、文本变换与 DBF 读取
 - **终端与跨 SSH 效率**：跨平台与 SSH OSC 52 剪贴板复制（`copy`）、终端内联图片显示（`imgcat`）、二维码生成与解码（`qrcode`/`qrdecode`）
 - **编解码与安全**：URL、Base64、Unicode、Hash/HMAC（含 SM3）、JWT 验签、TOTP/HOTP、BCrypt
 - **中国本土离线数据**：农历/节气/干支、身份证校验与生成、中文数字与人民币大写
 - **生成与日常计算**：安全密码、UUID（v1/v4/v7）、日期与时间戳、进制转换、颜色转换
 
-全部 34 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
+全部 33 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
 
 ## 环境要求
 
@@ -104,7 +104,7 @@ Markdown 转换、图片预览；`ssl` 和 `ipgeo` 在后台运行并自动刷�
 
 ## 精选工具
 
-完整参数与全部 34 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
+完整参数与全部 33 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
 
 ### 跨 SSH 剪贴板复制 (`copy` / `lbcp`)
 
@@ -129,11 +129,9 @@ lbports 8080                             # 跨平台反查 8080 端口占用进�
 lbports stats 80 443 --ips               # 按 TCP 状态与来源 IP 统计端口连接数
 ```
 
-### 日志高亮统计与语义配置 Diff (`logview` / `sdiff` / `envtmpl`)
+### 语义配置 Diff 与模板渲染 (`sdiff` / `envtmpl`)
 
 ```bash
-kubectl logs -f deploy/api | lblog --level warn   # JSON/logfmt 日志实时着色过滤
-lblog app.log --stats                             # 级别、HTTP 状态码与 Top 错误汇总
 lbsdiff prod.yaml staging.yaml                    # 忽略键序/注释的语义 Diff（支持跨格式）
 lbenv render config.tmpl.yaml -e .env --strict    # 增强版 envsubst（默认值 + 必填校验）
 ```
@@ -173,7 +171,7 @@ lbcn 12345.67 -u
 
 ## Shell 集成
 
-`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 34 个功能子命令
+`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 33 个功能子命令
 添加带 `lb` 前缀的短别名（如 `lbcp`、`lbws`、`lbip`、`lbqr`），并在你登录
 shell 的启动文件中加载 Tab 补全（`~/.bashrc`、`~/.zshrc` 或
 `~/.config/fish/config.fish`）。`install.sh` 脚本安装会自动执行；使用
@@ -261,7 +259,6 @@ GitHub Actions 会自动：
 | `ipgeo` | `lbip` | IPv4/IPv6 归属地查询（qqwry.ipdb） | `lbip 8.8.8.8` |
 | `json` | `lbjson` | JSON 格式化与校验 | `lbjson format data.json` |
 | `jwt` | `lbjwt` | JWT 解析与验签 | `lbjwt --secret s <token>` |
-| `logview` | `lblog` | JSON/logfmt 日志高亮、过滤与统计 | `tail -f app.log \| lblog --level warn` |
 | `otp` | `lbotp` | TOTP/HOTP 验证码 | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | 随机密码生成 | `lbpwd -l 24 -c 5` |
 | `ports` | `lbports` | 本机监听端口查看与 TCP 状态/来源 IP 连接统计 | `lbports stats 80 -i` |

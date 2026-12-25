@@ -49,13 +49,13 @@ For Homebrew or source installs, run `lingbox shell install` once to add the
 ## Features
 
 - **Network & Ops**: TCP ping & HTTP timing breakdown (`probe`), pure-Go DNS/DoH & multi-resolver compare (`dns`), HTTP load tester (`httpbench`), cross-platform listening ports (`ports`), SSL batch expiry check & TLS scan (`ssl`), IPv4/IPv6 CIDR tools (`ipcalc`), offline IP geolocation (`ipgeo`), temp HTTP/HTTPS server with upload & webhook echo (`webserver`), Cron with Quartz & overlap checks (`cron`)
-- **Logs, Configs & Text**: JSON/logfmt log colorizer & stats (`logview`), semantic diff for JSON/YAML/TOML/INI/`.env` (`sdiff`), enhanced `envsubst` & secret-masked `.env` tools (`envtmpl`), 7-format converter (`convert`), JSON format/verify/get (`json`), text transforms & DBF reader
+- **Configs & Text**: Semantic diff for JSON/YAML/TOML/INI/`.env` (`sdiff`), enhanced `envsubst` & secret-masked `.env` tools (`envtmpl`), 7-format converter (`convert`), JSON format/verify/get (`json`), text transforms & DBF reader
 - **Terminal & SSH Productivity**: Cross-platform & SSH OSC 52 clipboard copy (`copy`), inline terminal images (`imgcat`), QR code generation & decoding (`qrcode`/`qrdecode`)
 - **Encoding & Security**: URL, Base64, Unicode, Hash/HMAC (including SM3), JWT verification, TOTP/HOTP, BCrypt
 - **Chinese Offline Data**: Lunar calendar/solar terms/sexagenary cycle, ID card check & generate, Chinese numerals & RMB uppercase
 - **Generators & Calculators**: Secure passwords, UUIDs (v1/v4/v7), date & timestamp tools, base & color conversion
 
-See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 34 functional subcommands and `lb*` aliases.
+See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 33 functional subcommands and `lb*` aliases.
 
 ## Requirements
 
@@ -106,7 +106,7 @@ The contract is launcher-independent; uTools and Raycast adapters can reuse
 
 ## Highlights
 
-Full flags and examples for all 34 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
+Full flags and examples for all 33 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
 
 ### Clipboard Copy over SSH (`copy` / `lbcp`)
 
@@ -131,11 +131,9 @@ lbports 8080                             # cross-platform lookup for port 8080 o
 lbports stats 80 443 --ips               # TCP state & remote IP connection stats by port
 ```
 
-### Structured Log Viewer & Semantic Config Diff (`logview` / `sdiff` / `envtmpl`)
+### Semantic Config Diff & Env Templates (`sdiff` / `envtmpl`)
 
 ```bash
-kubectl logs -f deploy/api | lblog --level warn   # live JSON/logfmt colorized filtering
-lblog app.log --stats                             # level, HTTP status & top error summary
 lbsdiff prod.yaml staging.yaml                    # semantic diff (ignores key order & comments)
 lbenv render config.tmpl.yaml -e .env --strict    # enhanced envsubst with defaults & validation
 ```
@@ -175,7 +173,7 @@ lbcn 12345.67 -u
 
 ## Shell Integration
 
-`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 34
+`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 33
 functional subcommands (such as `lbcp`, `lbws`, `lbip`, `lbqr`), and loads tab
 completion in your login shell's startup file (`~/.bashrc`, `~/.zshrc`, or
 `~/.config/fish/config.fish`). The install script runs this automatically; for
@@ -266,7 +264,6 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `ipgeo` | `lbip` | IPv4/IPv6 geolocation lookup (qqwry.ipdb) | `lbip 8.8.8.8` |
 | `json` | `lbjson` | JSON format & verify | `lbjson format data.json` |
 | `jwt` | `lbjwt` | JWT decode and verification | `lbjwt --secret s <token>` |
-| `logview` | `lblog` | JSON/logfmt log colorizer, filter & stats | `tail -f app.log \| lblog --level warn` |
 | `otp` | `lbotp` | TOTP/HOTP generation | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | Password generator | `lbpwd -l 24 -c 5` |
 | `ports` | `lbports` | Local listening ports & TCP state/IP connection stats | `lbports stats 80 -i` |
