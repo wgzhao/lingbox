@@ -223,7 +223,7 @@ var registry = []Tool{
 		Input:         InputSingle,
 		Output:        OutputEnvelope,
 		RequiresInput: true,
-		argv:          []string{"qrdecode", "--json"},
+		argv:          []string{"qr", "decode", "--json"},
 		dashDash:      true,
 	},
 	{

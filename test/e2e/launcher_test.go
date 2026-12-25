@@ -540,7 +540,7 @@ func TestQRDecodeRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, errOut, code := runBin(t, "", "qrdecode", "--json", path)
+	out, errOut, code := runBin(t, "", "qr", "decode", "--json", path)
 	if code != 0 {
 		t.Fatalf("file: exit %d, stderr: %s", code, errOut)
 	}
@@ -549,7 +549,7 @@ func TestQRDecodeRoundTrip(t *testing.T) {
 		t.Fatalf("file envelope = %+v", e)
 	}
 
-	out, errOut, code = runBin(t, string(data), "qrdecode", "--json")
+	out, errOut, code = runBin(t, string(data), "qr", "decode", "--json")
 	if code != 0 {
 		t.Fatalf("stdin: exit %d, stderr: %s", code, errOut)
 	}

@@ -47,14 +47,14 @@ Tab 补全（设置 `LINGBOX_NO_SHELL_SETUP=1` 可跳过）。
 
 ## 功能特性
 
-- **网络排查与运维**：TCP 拨测与 HTTP 耗时拆解（`probe`）、纯 Go DNS/DoH 与多上游对比（`dns`）、轻量 HTTP 压测（`httpbench`）、本机监听端口查看（`ports`）、SSL 证书批量巡检与 TLS 扫描（`ssl`）、IPv4/IPv6 子网与 CIDR 冲突检测（`ipcalc`）、离线 IP 归属地（`ipgeo`）、临时 HTTP/HTTPS 服务与 Webhook 抓包（`webserver`）、Cron 解释与冲突检查（`cron`）
+- **网络排查与运维**：TCP 拨测与 HTTP 耗时拆解（`probe`）、纯 Go DNS/DoH 与多上游对比（`dns`）、本机监听端口与连接统计（`ports`）、SSL 证书批量巡检与 TLS 扫描（`ssl`）、IPv4/IPv6 子网与 CIDR 冲突检测（`ipcalc`）、离线 IP 归属地（`ipgeo`）、临时 HTTP/HTTPS 服务与 Webhook 抓包（`webserver`）、Cron 解释与冲突检查（`cron`）
 - **配置与文本**：JSON/YAML/TOML/INI/`.env` 语义 Diff（`sdiff`）、模板变量渲染与脱敏 `.env` 工具（`envtmpl`）、七格式互转（`convert`）、JSON 格式化校验与路径提取（`json`）、文本变换与 DBF 读取
-- **终端与跨 SSH 效率**：跨平台与 SSH OSC 52 剪贴板复制（`copy`）、终端内联图片显示（`imgcat`）、二维码生成与解码（`qrcode`/`qrdecode`）
+- **终端与跨 SSH 效率**：跨平台与 SSH OSC 52 剪贴板复制（`copy`）、终端内联图片显示（`imgcat`）、二维码生成与解码（`qr`）
 - **编解码与安全**：URL、Base64、Unicode、Hash/HMAC（含 SM3）、JWT 验签、TOTP/HOTP、BCrypt
 - **中国本土离线数据**：农历/节气/干支、身份证校验与生成、中文数字与人民币大写
 - **生成与日常计算**：安全密码、UUID（v1/v4/v7）、日期与时间戳、进制转换、颜色转换
 
-全部 33 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
+全部 31 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
 
 ## 环境要求
 
@@ -104,7 +104,7 @@ Markdown 转换、图片预览；`ssl` 和 `ipgeo` 在后台运行并自动刷�
 
 ## 精选工具
 
-完整参数与全部 33 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
+完整参数与全部 31 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
 
 ### 跨 SSH 剪贴板复制 (`copy` / `lbcp`)
 
@@ -116,15 +116,14 @@ lbcp ~/.ssh/id_ed25519.pub
 pwd | lbcp -t
 ```
 
-### 零依赖网络排查 (`probe` / `dns` / `httpbench` / `ports`)
+### 零依赖网络排查 (`probe` / `dns` / `ports`)
 
-精简容器或跳板机里没有 `nc`、`dig`、`curl`、`hey`、`ss` 时直接开箱排查：
+精简容器或跳板机里没有 `nc`、`dig`、`curl`、`ss` 时直接开箱排查：
 
 ```bash
 lbprobe https://example.com              # HTTP/HTTPS 建连耗时拆解 (DNS/TCP/TLS/TTFB)
 lbprobe example.com -p 22,80,443,6379    # 多端口并发扫描
 lbdns example.com --compare              # 阿里/腾讯/114/CF/Google 多上游并行对比
-lbbench https://example.com -n 200 -c 20 # 轻量压测 (QPS + P95/P99 + 直方图)
 lbports 8080                             # 跨平台反查 8080 端口占用进程
 lbports stats 80 443 --ips               # 按 TCP 状态与来源 IP 统计端口连接数
 ```
@@ -171,7 +170,7 @@ lbcn 12345.67 -u
 
 ## Shell 集成
 
-`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 33 个功能子命令
+`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 31 个功能子命令
 添加带 `lb` 前缀的短别名（如 `lbcp`、`lbws`、`lbip`、`lbqr`），并在你登录
 shell 的启动文件中加载 Tab 补全（`~/.bashrc`、`~/.zshrc` 或
 `~/.config/fish/config.fish`）。`install.sh` 脚本安装会自动执行；使用
@@ -252,7 +251,6 @@ GitHub Actions 会自动：
 | `dns` | `lbdns` | 纯 Go DNS/DoH 查询与多上游对比 | `lbdns example.com --compare` |
 | `envtmpl` | `lbenv` | 模板变量渲染、`.env` 对比与脱敏查看 | `lbenv show -g DB_` |
 | `hash` | `lbhash` | 哈希/HMAC（md5/sha*/sm3/crc32） | `lbhash -a sha256 abc` |
-| `httpbench` | `lbbench` | 轻量并发 HTTP/HTTPS 压测 | `lbbench https://example.com -n 100 -c 10` |
 | `idcard` | `lbid` | 身份证校验与测试号生成 | `lbid validate 11010519491231002X` |
 | `imgcat` | `lbimg` | 终端图片显示 | `lbimg photo.jpg` |
 | `ipcalc` | `lbipc` | IPv4 子网计算 | `lbipc 192.168.0.1/24` |
@@ -263,8 +261,7 @@ GitHub Actions 会自动：
 | `password` | `lbpwd` | 随机密码生成 | `lbpwd -l 24 -c 5` |
 | `ports` | `lbports` | 本机监听端口查看与 TCP 状态/来源 IP 连接统计 | `lbports stats 80 -i` |
 | `probe` | `lbprobe` | TCP 拨测、端口扫描与 HTTP 耗时拆解 | `lbprobe https://example.com` |
-| `qrcode` | `lbqr` | 二维码生成 | `lbqr 'text' -o qr.png` |
-| `qrdecode` | `lbqrd` | 二维码解码 | `lbqrd qr.png` |
+| `qr` | `lbqr` | 二维码生成与解码 | `lbqr encode 'text' -o qr.png` |
 | `sdiff` | `lbsdiff` | JSON/YAML/TOML/INI/`.env` 语义 Diff | `lbsdiff prod.yaml staging.yaml` |
 | `ssl` | `lbssl` | SSL 证书查看与 TLS 主机扫描 | `lbssl host www.baidu.com` |
 | `text` | `lbtxt` | 文本大小写/转义/统计 | `lbtxt snake 'Hello World'` |
