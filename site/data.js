@@ -155,6 +155,23 @@ window.LINGBOX_DATA = {
       ]
     },
     {
+      id: "ports",
+      label: "lbports stats",
+      copyCmd: "lbports stats 80 --ips",
+      lines: [
+        '<span class="t-prompt">❯</span> <span class="t-cmd">lbports stats 80 --ips</span>',
+        '<span class="t-val">Port 80 (TCP) — Total: 156 (47 unique IPs)</span>',
+        '  <span class="t-dim">STATE          COUNT</span>',
+        '  <span class="t-ok">ESTABLISHED</span>    112',
+        '  <span class="t-key">TIME_WAIT</span>      38',
+        '  <span class="t-dim">CLOSE_WAIT</span>     5',
+        '',
+        '  <span class="t-dim">REMOTE IP          COUNT   STATES</span>',
+        '  10.0.1.23          <span class="t-val">45</span>      ESTABLISHED: 35, TIME_WAIT: 10',
+        '  10.0.1.88          <span class="t-val">28</span>      ESTABLISHED: 28'
+      ]
+    },
+    {
       id: "webserver",
       label: "lbws -u --qr",
       copyCmd: "lbws -u --qr",
@@ -221,8 +238,8 @@ window.LINGBOX_DATA = {
       icon: "🔎",
       alias: "lbprobe",
       cmd: "lbprobe https://example.com",
-      zh: { title: "零依赖网络排查与压测", desc: "集合 TCP 拨测、多端口扫描、HTTP 耗时拆解（lbprobe）、纯 Go DNS/DoH 多上游对比（lbdns）与并发压测（lbbench）。" },
-      en: { title: "Zero-Dep Network Probing & Bench", desc: "TCP ping, port scan, HTTP timing (lbprobe), pure-Go DNS/DoH compare (lbdns), listening ports (lbports), and load testing (lbbench)." }
+      zh: { title: "零依赖网络排查与压测", desc: "集合 TCP 拨测、多端口扫描、HTTP 耗时拆解（lbprobe）、纯 Go DNS/DoH 多上游对比（lbdns）、端口监听与 TCP 状态/来源 IP 统计（lbports）及并发压测（lbbench）。" },
+      en: { title: "Zero-Dep Network Probing & Bench", desc: "TCP ping, port scan, HTTP timing (lbprobe), pure-Go DNS/DoH compare (lbdns), listening ports & TCP state/IP stats (lbports), and load testing (lbbench)." }
     },
     {
       icon: "📊",
@@ -293,7 +310,7 @@ window.LINGBOX_DATA = {
     { alias: "lbotp", cmd: "otp", cat: "encoding", ex: "lbotp <base32-secret>", zh: "TOTP / HOTP 一次性动态密码生成", en: "Generate TOTP/HOTP one-time passwords" },
     { alias: "lbpwd", cmd: "password", cat: "generator", ex: "lbpwd -l 20", zh: "可定制字符集的安全随机密码生成", en: "Generate secure random passwords" },
     { alias: "lbplate", cmd: "plate", cat: "china", ex: "lbplate 粤A", zh: "中国车牌前缀归属地查询", en: "Look up Chinese license plate regions" },
-    { alias: "lbports", cmd: "ports", cat: "network", ex: "lbports 8080", zh: "跨平台查看本机监听端口与占用进程", en: "List local listening TCP/UDP ports & processes" },
+    { alias: "lbports", cmd: "ports", cat: "network", ex: "lbports stats 80 443 --ips", zh: "本机监听端口查看与 TCP 状态/来源 IP 连接统计", en: "Local listening ports & TCP state/remote IP stats" },
     { alias: "lbprobe", cmd: "probe", cat: "network", ex: "lbprobe https://example.com", zh: "TCP 拨测、多端口扫描与 HTTP 建连耗时拆解", en: "TCP ping, multi-port scan & HTTP timing breakdown" },
     { alias: "lbqr", cmd: "qrcode", cat: "terminal", ex: "lbqr 'hello' -o qr.png", zh: "生成 PNG / JPG / GIF 二维码图片", en: "Generate QR code images (PNG/JPG/GIF)" },
     { alias: "lbqrd", cmd: "qrdecode", cat: "terminal", ex: "lbqrd qr.png", zh: "从二维码图片中解码提取文本", en: "Decode text from QR code images" },
