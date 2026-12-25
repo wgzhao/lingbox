@@ -52,10 +52,10 @@ For Homebrew or source installs, run `lingbox shell install` once to add the
 - **Logs, Configs & Text**: JSON/logfmt log colorizer & stats (`logview`), semantic diff for JSON/YAML/TOML/INI/`.env` (`sdiff`), enhanced `envsubst` & secret-masked `.env` tools (`envtmpl`), 7-format converter (`convert`), JSON format/verify/get (`json`), text transforms & DBF reader
 - **Terminal & SSH Productivity**: Cross-platform & SSH OSC 52 clipboard copy (`copy`), inline terminal images (`imgcat`), QR code generation & decoding (`qrcode`/`qrdecode`)
 - **Encoding & Security**: URL, Base64, Unicode, Hash/HMAC (including SM3), JWT verification, TOTP/HOTP, BCrypt
-- **Chinese Offline Data**: Lunar calendar/solar terms/sexagenary cycle, ID card check & generate, license plate lookup, Chinese numerals & RMB uppercase
-- **Generators & Calculators**: Secure passwords, UUIDs (v1/v4/v7), date & timestamp tools, base & color conversion, BMI
+- **Chinese Offline Data**: Lunar calendar/solar terms/sexagenary cycle, ID card check & generate, Chinese numerals & RMB uppercase
+- **Generators & Calculators**: Secure passwords, UUIDs (v1/v4/v7), date & timestamp tools, base & color conversion
 
-See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 36 functional subcommands and `lb*` aliases.
+See [Quick Reference](#quick-reference) below or the [full command reference](docs/commands_en.md) for all 34 functional subcommands and `lb*` aliases.
 
 ## Requirements
 
@@ -106,7 +106,7 @@ The contract is launcher-independent; uTools and Raycast adapters can reuse
 
 ## Highlights
 
-Full flags and examples for all 36 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
+Full flags and examples for all 34 subcommands live in [docs/commands_en.md](docs/commands_en.md) ([中文](docs/commands.md)). A few standout tools:
 
 ### Clipboard Copy over SSH (`copy` / `lbcp`)
 
@@ -165,18 +165,17 @@ lbimg photo.jpg                  # OSC 1337 / Kitty inline images with halfblock
 lbip 8.8.8.8 2400:3200::1        # pure-Go qqwry.ipdb lookup for IPv4 & IPv6
 ```
 
-### Chinese Offline Data (`idcard` / `date lunar` / `cnnum` / `plate`)
+### Chinese Offline Data (`idcard` / `date lunar` / `cnnum`)
 
 ```bash
 lbid validate 11010519491231002X
 lbdate lunar 2025-01-29
 lbcn 12345.67 -u
-lbplate 湘A
 ```
 
 ## Shell Integration
 
-`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 36
+`lingbox shell install` adds the `lb` alias, short `lb*` aliases for all 34
 functional subcommands (such as `lbcp`, `lbws`, `lbip`, `lbqr`), and loads tab
 completion in your login shell's startup file (`~/.bashrc`, `~/.zshrc`, or
 `~/.config/fish/config.fish`). The install script runs this automatically; for
@@ -250,7 +249,6 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `base` | `lbbase` | Base converter | `lbbase FF -f hex` |
 | `base64` | `lbb64` | Base64 encode/decode | `lbb64 -e 'Hello'` |
 | `bcrypt` | `lbbc` | Password hashing | `lbbc -g mypass` |
-| `bmi` | `lbbmi` | BMI calculator | `lbbmi 170 65` |
 | `cnnum` | `lbcn` | Chinese numerals & uppercase RMB | `lbcn 123 -u` |
 | `color` | `lbcol` | Color converter | `lbcol '#FF0000'` |
 | `convert` | `lbconv` | JSON/YAML/CSV/Markdown conversion | `lbconv -i data.json -o data.yaml` |
@@ -271,7 +269,6 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `logview` | `lblog` | JSON/logfmt log colorizer, filter & stats | `tail -f app.log \| lblog --level warn` |
 | `otp` | `lbotp` | TOTP/HOTP generation | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | Password generator | `lbpwd -l 24 -c 5` |
-| `plate` | `lbplate` | License plate lookup | `lbplate 湘` |
 | `ports` | `lbports` | Local listening ports & TCP state/IP connection stats | `lbports stats 80 -i` |
 | `probe` | `lbprobe` | TCP ping, port scan & HTTP timing breakdown | `lbprobe https://example.com` |
 | `qrcode` | `lbqr` | QR code generation | `lbqr 'text' -o qr.png` |

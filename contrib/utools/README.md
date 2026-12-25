@@ -35,7 +35,6 @@ Type `lb`, press Enter, then query:
 | `b64 Hello World` | `SGVsbG8gV29ybGQ=` |
 | `ip 10.0.0.0/8` | Subnet breakdown |
 | `color #FF0000` | Hex, RGB and HSL |
-| `plate 湘` | Hunan plate regions |
 | `date add 2026-01-01 10` | `2026-01-11` |
 | `json {"a":1}` | Formatted JSON |
 | `ssl example.com` | TLS scan (runs in the background, polls automatically) |

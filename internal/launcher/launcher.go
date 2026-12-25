@@ -139,17 +139,6 @@ var registry = []Tool{
 		dashDash:      true,
 	},
 	{
-		ID:            "plate",
-		Aliases:       []string{"plate", "carplate", "车牌"},
-		Summary:       "Look up Chinese license plate regions",
-		Example:       "lb plate 湘",
-		Input:         InputSingle,
-		Output:        OutputEnvelope,
-		RequiresInput: true,
-		argv:          []string{"plate", "--json"},
-		dashDash:      true,
-	},
-	{
 		ID:            "date",
 		Aliases:       []string{"date"},
 		Summary:       "Add days to a date or diff two dates",
