@@ -32,6 +32,25 @@ func listPlatform() ([]Entry, error) {
 	return entries, nil
 }
 
+func listConnsPlatform() ([]Conn, error) {
+	var conns []Conn
+	files := []struct {
+		path  string
+		proto string
+	}{
+		{"/proc/net/tcp", "tcp"},
+		{"/proc/net/tcp6", "tcp6"},
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f.path)
+		if err != nil {
+			continue
+		}
+		conns = append(conns, parseProcNetConns(string(data), f.proto)...)
+	}
+	return conns, nil
+}
+
 func scanProcInodes() map[string]procInfo {
 	inodes := make(map[string]procInfo)
 	procDirs, err := os.ReadDir("/proc")
