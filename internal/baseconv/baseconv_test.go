@@ -57,16 +57,30 @@ func TestConvertBinary(t *testing.T) {
 	}
 }
 
+func TestConvertBinaryWithPrefix(t *testing.T) {
+	for _, in := range []string{"0b1010", "0B1010"} {
+		r, err := Convert(in, Bin)
+		if err != nil {
+			t.Fatalf("Convert(%q, Bin) returned error: %v", in, err)
+		}
+		if r.Decimal != "10" || r.Hex != "A" || r.Binary != "1010" {
+			t.Errorf("Convert(%q, Bin) = %+v, want dec=10 hex=A bin=1010", in, r)
+		}
+	}
+}
+
 func TestConvertOctal(t *testing.T) {
-	r, err := Convert("377", Oct)
-	if err != nil {
-		t.Fatalf("Convert returned error: %v", err)
-	}
-	if r.Decimal != "255" {
-		t.Errorf("Decimal = %q, want %q", r.Decimal, "255")
-	}
-	if r.Binary != "11111111" {
-		t.Errorf("Binary = %q, want %q", r.Binary, "11111111")
+	for _, in := range []string{"377", "0o377", "0O377"} {
+		r, err := Convert(in, Oct)
+		if err != nil {
+			t.Fatalf("Convert(%q, Oct) returned error: %v", in, err)
+		}
+		if r.Decimal != "255" {
+			t.Errorf("Convert(%q, Oct).Decimal = %q, want %q", in, r.Decimal, "255")
+		}
+		if r.Binary != "11111111" {
+			t.Errorf("Convert(%q, Oct).Binary = %q, want %q", in, r.Binary, "11111111")
+		}
 	}
 }
 
@@ -78,6 +92,7 @@ func TestAutoDetect(t *testing.T) {
 		{"0xFF", Hex},
 		{"0x1A", Hex},
 		{"0b1010", Bin},
+		{"0o755", Oct},
 		{"0777", Oct},
 		{"255", Dec},
 		{"ABC", Hex},
@@ -134,9 +149,13 @@ func TestParseBase(t *testing.T) {
 		want  Base
 	}{
 		{"bin", Bin},
+		{"2", Bin},
 		{"oct", Oct},
+		{"8", Oct},
 		{"dec", Dec},
+		{"10", Dec},
 		{"hex", Hex},
+		{"16", Hex},
 		{"HEX", Hex},
 	}
 

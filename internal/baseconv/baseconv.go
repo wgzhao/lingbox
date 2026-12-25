@@ -26,21 +26,25 @@ type Result struct {
 	Hex      string `json:"hex"`
 }
 
-// validBases maps string names to their base values.
+// validBases maps string names and numeric shorthands to their base values.
 var validBases = map[string]Base{
 	"bin": Bin,
+	"2":   Bin,
 	"oct": Oct,
+	"8":   Oct,
 	"dec": Dec,
+	"10":  Dec,
 	"hex": Hex,
+	"16":  Hex,
 }
 
-// ParseBase parses a base name into a Base value.
+// ParseBase parses a base name or radix (bin/2, oct/8, dec/10, hex/16) into a Base value.
 func ParseBase(s string) (Base, error) {
-	s = strings.ToLower(s)
+	s = strings.ToLower(strings.TrimSpace(s))
 	if b, ok := validBases[s]; ok {
 		return b, nil
 	}
-	return 0, fmt.Errorf("unsupported base: %q (supported: bin, oct, dec, hex)", s)
+	return 0, fmt.Errorf("unsupported base: %q (supported: bin/2, oct/8, dec/10, hex/16)", s)
 }
 
 // Convert converts a number from the given base to all other bases.
@@ -78,12 +82,32 @@ func Convert(input string, fromBase Base) (*Result, error) {
 	}, nil
 }
 
-func tryParseInt(input string, fromBase Base) (int64, error) {
-	clean := input
-	if fromBase == Hex {
-		clean = strings.TrimPrefix(input, "0x")
-		clean = strings.TrimPrefix(clean, "0X")
+func stripBasePrefix(input string, fromBase Base) string {
+	s := strings.TrimSpace(input)
+	sign := ""
+	if strings.HasPrefix(s, "-") || strings.HasPrefix(s, "+") {
+		sign = s[:1]
+		s = s[1:]
 	}
+	switch fromBase {
+	case Hex:
+		if strings.HasPrefix(s, "0x") || strings.HasPrefix(s, "0X") {
+			s = s[2:]
+		}
+	case Bin:
+		if strings.HasPrefix(s, "0b") || strings.HasPrefix(s, "0B") {
+			s = s[2:]
+		}
+	case Oct:
+		if strings.HasPrefix(s, "0o") || strings.HasPrefix(s, "0O") {
+			s = s[2:]
+		}
+	}
+	return sign + s
+}
+
+func tryParseInt(input string, fromBase Base) (int64, error) {
+	clean := stripBasePrefix(input, fromBase)
 	switch fromBase {
 	case Bin:
 		return strconv.ParseInt(clean, 2, 64)
@@ -99,11 +123,7 @@ func tryParseInt(input string, fromBase Base) (int64, error) {
 }
 
 func tryParseUint(input string, fromBase Base) (uint64, error) {
-	clean := input
-	if fromBase == Hex {
-		clean = strings.TrimPrefix(input, "0x")
-		clean = strings.TrimPrefix(clean, "0X")
-	}
+	clean := stripBasePrefix(input, fromBase)
 	switch fromBase {
 	case Bin:
 		return strconv.ParseUint(clean, 2, 64)
@@ -124,20 +144,19 @@ func ConvertUint64(input string, fromBase Base) (*Result, error) {
 		return nil, fmt.Errorf("empty input")
 	}
 
+	clean := stripBasePrefix(input, fromBase)
 	var value uint64
 	var err error
 
 	switch fromBase {
 	case Bin:
-		value, err = strconv.ParseUint(input, 2, 64)
+		value, err = strconv.ParseUint(clean, 2, 64)
 	case Oct:
-		value, err = strconv.ParseUint(input, 8, 64)
+		value, err = strconv.ParseUint(clean, 8, 64)
 	case Dec:
-		value, err = strconv.ParseUint(input, 10, 64)
+		value, err = strconv.ParseUint(clean, 10, 64)
 	case Hex:
-		input = strings.TrimPrefix(input, "0x")
-		input = strings.TrimPrefix(input, "0X")
-		value, err = strconv.ParseUint(input, 16, 64)
+		value, err = strconv.ParseUint(clean, 16, 64)
 	default:
 		return nil, fmt.Errorf("unsupported base: %d", fromBase)
 	}
@@ -157,23 +176,30 @@ func ConvertUint64(input string, fromBase Base) (*Result, error) {
 }
 
 // AutoDetect tries to determine the input base from common prefixes:
-// 0x → hex, 0b → binary, 0 → octal, otherwise → decimal.
+// 0x → hex, 0b → binary, 0o / 0 → octal, otherwise → decimal.
 func AutoDetect(input string) (Base, error) {
 	input = strings.TrimSpace(input)
 	if input == "" {
 		return 0, fmt.Errorf("empty input")
 	}
+	check := input
+	if strings.HasPrefix(check, "-") || strings.HasPrefix(check, "+") {
+		check = check[1:]
+	}
 
-	if strings.HasPrefix(input, "0x") || strings.HasPrefix(input, "0X") {
+	if strings.HasPrefix(check, "0x") || strings.HasPrefix(check, "0X") {
 		return Hex, nil
 	}
-	if strings.HasPrefix(input, "0b") || strings.HasPrefix(input, "0B") {
+	if strings.HasPrefix(check, "0b") || strings.HasPrefix(check, "0B") {
 		return Bin, nil
 	}
-	if strings.HasPrefix(input, "0") && len(input) > 1 {
+	if strings.HasPrefix(check, "0o") || strings.HasPrefix(check, "0O") {
+		return Oct, nil
+	}
+	if strings.HasPrefix(check, "0") && len(check) > 1 {
 		// Could be octal, but also check all digits 0-7
 		allOctal := true
-		for _, c := range input[1:] {
+		for _, c := range check[1:] {
 			if c < '0' || c > '7' {
 				allOctal = false
 				break
@@ -186,7 +212,7 @@ func AutoDetect(input string) (Base, error) {
 
 	// Check if it's a valid hex string (contains A-F)
 	hasHexLetters := false
-	for _, c := range input {
+	for _, c := range check {
 		if (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
 			hasHexLetters = true
 			break
