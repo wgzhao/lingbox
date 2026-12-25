@@ -803,12 +803,14 @@ request count (`-n`) or duration (`-z`).
   -H "Content-Type: application/json" -d '{"ok":true}' -k -n 50 --json
 ```
 
-## Local Listening Ports (ports)
+## Local Listening Ports & Connection Stats (ports)
 
 Cross-platform view of local listening TCP/UDP ports, bound addresses, PIDs,
-and process names. Reads `/proc/net/*` directly on Linux (no `ss`/`netstat`/
-`lsof` needed in minimal containers), uses `lsof` on macOS, and `netstat`/
-`tasklist` on Windows.
+and process names, plus `ports stats` (aliases `stat`, `st`) to aggregate TCP
+connections by state (`ESTABLISHED`, `TIME_WAIT`, `CLOSE_WAIT`, `LISTEN`, etc.)
+and connected remote IPs for one or more local ports. Reads `/proc/net/*`
+directly on Linux (no `ss`/`netstat`/`lsof` needed in minimal containers), uses
+`lsof`/`netstat` on macOS, and `netstat`/`tasklist` on Windows.
 
 ```bash
 # List all listening ports
@@ -820,6 +822,25 @@ and process names. Reads `/proc/net/*` directly on Linux (no `ss`/`netstat`/
 # Filter by process name or protocol
 ./lingbox ports -p nginx
 ./lingbox ports --tcp --json
+
+# Count TCP connections by state for one or more ports (state summary by default)
+./lingbox ports stats 80
+./lingbox ports stats 80 443 8080
+./lingbox ports stats 80,443
+
+# Summarize all local TCP connections when no port is specified
+./lingbox ports stats
+
+# Include connected remote IPs and per-IP counts (Top 20 by default; --top 0 for all)
+./lingbox ports stats 80 --ips
+./lingbox ports stats 80 -i --top 0
+
+# Filter by TCP state (supports shorthand like EST, TW, CW)
+./lingbox ports stats 80 -i -s TIME_WAIT
+./lingbox ports stats 80 -i -s est,tw
+
+# Output machine-readable JSON
+./lingbox ports stats 80 443 -i --json
 ```
 
 ## Structured Log Viewer & Stats (logview / logfmt / log)

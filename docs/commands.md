@@ -804,11 +804,13 @@ DNS-over-HTTPS（DoH），覆盖 A/AAAA/CNAME/MX/TXT/NS/SOA/PTR/SRV/CAA
   -H "Content-Type: application/json" -d '{"ok":true}' -k -n 50 --json
 ```
 
-## 本机监听端口查看 (ports)
+## 本机监听端口与连接统计 (ports)
 
-跨平台统一查看本机正在监听的 TCP/UDP 端口、绑定地址、PID 与进程名。
+跨平台统一查看本机正在监听的 TCP/UDP 端口、绑定地址、PID 与进程名，并支持通过
+`ports stats`（别名 `stat` / `st`）按连接状态（`ESTABLISHED`、`TIME_WAIT`、
+`CLOSE_WAIT`、`LISTEN` 等）及来源远端 IP 统计一个或多个本地端口的 TCP 连接情况。
 Linux 下直接读取 `/proc/net/*`（容器内无需 `ss`/`netstat`/`lsof`），
-macOS 使用系统自带 `lsof`，Windows 使用 `netstat`/`tasklist`。
+macOS 使用系统自带 `lsof`/`netstat`，Windows 使用 `netstat`/`tasklist`。
 
 ```bash
 # 列出全部监听端口
@@ -820,6 +822,25 @@ macOS 使用系统自带 `lsof`，Windows 使用 `netstat`/`tasklist`。
 # 按进程名过滤或仅看 TCP/UDP
 ./lingbox ports -p nginx
 ./lingbox ports --tcp --json
+
+# 按连接状态统计单个或多个端口的 TCP 连接数（默认仅显示状态统计）
+./lingbox ports stats 80
+./lingbox ports stats 80 443 8080
+./lingbox ports stats 80,443
+
+# 不指定端口时统计本机全部 TCP 连接状态分布
+./lingbox ports stats
+
+# 附带显示连接该端口的远端 IP 列表并按 IP 计数（默认展示 Top 20，--top 0 显示全部）
+./lingbox ports stats 80 --ips
+./lingbox ports stats 80 -i --top 0
+
+# 按状态过滤（支持 EST/TW/CW 等简写），快速定位 TIME_WAIT / CLOSE_WAIT 来源 IP
+./lingbox ports stats 80 -i -s TIME_WAIT
+./lingbox ports stats 80 -i -s est,tw
+
+# 输出机器可读 JSON
+./lingbox ports stats 80 443 -i --json
 ```
 
 ## 结构化日志查看与统计 (logview / logfmt / log)

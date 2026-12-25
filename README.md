@@ -126,6 +126,7 @@ lbprobe example.com -p 22,80,443,6379    # 多端口并发扫描
 lbdns example.com --compare              # 阿里/腾讯/114/CF/Google 多上游并行对比
 lbbench https://example.com -n 200 -c 20 # 轻量压测 (QPS + P95/P99 + 直方图)
 lbports 8080                             # 跨平台反查 8080 端口占用进程
+lbports stats 80 443 --ips               # 按 TCP 状态与来源 IP 统计端口连接数
 ```
 
 ### 日志高亮统计与语义配置 Diff (`logview` / `sdiff` / `envtmpl`)
@@ -266,7 +267,7 @@ GitHub Actions 会自动：
 | `otp` | `lbotp` | TOTP/HOTP 验证码 | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | 随机密码生成 | `lbpwd -l 24 -c 5` |
 | `plate` | `lbplate` | 车牌归属地查询 | `lbplate 湘` |
-| `ports` | `lbports` | 本机监听端口与占用进程查看 | `lbports 8080` |
+| `ports` | `lbports` | 本机监听端口查看与 TCP 状态/来源 IP 连接统计 | `lbports stats 80 -i` |
 | `probe` | `lbprobe` | TCP 拨测、端口扫描与 HTTP 耗时拆解 | `lbprobe https://example.com` |
 | `qrcode` | `lbqr` | 二维码生成 | `lbqr 'text' -o qr.png` |
 | `qrdecode` | `lbqrd` | 二维码解码 | `lbqrd qr.png` |

@@ -128,6 +128,7 @@ lbprobe example.com -p 22,80,443,6379    # concurrent multi-port scan
 lbdns example.com --compare              # compare AliDNS/DNSPod/114/Cloudflare/Google
 lbbench https://example.com -n 200 -c 20 # lightweight load test (QPS + P95/P99 + histogram)
 lbports 8080                             # cross-platform lookup for port 8080 owner
+lbports stats 80 443 --ips               # TCP state & remote IP connection stats by port
 ```
 
 ### Structured Log Viewer & Semantic Config Diff (`logview` / `sdiff` / `envtmpl`)
@@ -271,7 +272,7 @@ See [docs/commands_en.md](docs/commands_en.md) for full details and examples. Ru
 | `otp` | `lbotp` | TOTP/HOTP generation | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | Password generator | `lbpwd -l 24 -c 5` |
 | `plate` | `lbplate` | License plate lookup | `lbplate 湘` |
-| `ports` | `lbports` | Local listening ports & owning processes | `lbports 8080` |
+| `ports` | `lbports` | Local listening ports & TCP state/IP connection stats | `lbports stats 80 -i` |
 | `probe` | `lbprobe` | TCP ping, port scan & HTTP timing breakdown | `lbprobe https://example.com` |
 | `qrcode` | `lbqr` | QR code generation | `lbqr 'text' -o qr.png` |
 | `qrdecode` | `lbqrd` | QR code decoding | `lbqrd qr.png` |

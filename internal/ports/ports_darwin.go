@@ -39,3 +39,36 @@ func listPlatform() ([]Entry, error) {
 	}
 	return entries, nil
 }
+
+func listConnsPlatform() ([]Conn, error) {
+	var stdout, stderr bytes.Buffer
+	cmd := exec.Command("netstat", "-anl", "-p", "tcp")
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err == nil && stdout.Len() > 0 {
+		if conns := parseDarwinNetstat(stdout.String()); len(conns) > 0 {
+			return conns, nil
+		}
+	}
+
+	// Fallback to lsof -nP -iTCP when netstat returns empty (e.g. restricted
+	// environments where netstat omits inet PCB entries).
+	var lsofOut, lsofErr bytes.Buffer
+	lsofCmd := exec.Command("lsof", "-nP", "-iTCP")
+	lsofCmd.Stdout = &lsofOut
+	lsofCmd.Stderr = &lsofErr
+	if err := lsofCmd.Run(); err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 && strings.TrimSpace(lsofErr.String()) == "" && lsofOut.Len() == 0 {
+			return nil, nil
+		}
+		if lsofOut.Len() == 0 {
+			msg := strings.TrimSpace(lsofErr.String())
+			if msg != "" {
+				return nil, fmt.Errorf("lsof -nP -iTCP failed: %s", msg)
+			}
+			return nil, fmt.Errorf("lsof -nP -iTCP failed: %w", err)
+		}
+	}
+	return parseLsofConns(lsofOut.String()), nil
+}
