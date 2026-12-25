@@ -222,7 +222,7 @@ func TestToolsJSON(t *testing.T) {
 	for i, tool := range doc.Tools {
 		byID[tool.ID] = i
 	}
-	for _, id := range []string{"uuid", "password", "url", "base64", "unicode", "ipcalc", "color", "plate", "date", "json", "ssl", "ipgeo", "hash", "jwt", "otp", "qrdecode", "text", "ts", "cron", "cnnum", "rmb", "lunar", "solar", "idcard", "idcardgen"} {
+	for _, id := range []string{"uuid", "password", "url", "base64", "unicode", "ipcalc", "color", "date", "json", "ssl", "ipgeo", "hash", "jwt", "otp", "qrdecode", "text", "ts", "cron", "cnnum", "rmb", "lunar", "solar", "idcard", "idcardgen"} {
 		if _, ok := byID[id]; !ok {
 			t.Errorf("tool %q missing from tools --json", id)
 		}
@@ -239,9 +239,6 @@ func TestToolsJSON(t *testing.T) {
 	}
 	if !contains(ip.Aliases, "ip") {
 		t.Errorf("ipcalc aliases = %v, want ip", ip.Aliases)
-	}
-	if !contains(doc.Tools[byID["plate"]].Aliases, "车牌") {
-		t.Errorf("plate aliases = %v, want 车牌", doc.Tools[byID["plate"]].Aliases)
 	}
 	if doc.Tools[byID["uuid"]].Input != "none" {
 		t.Errorf("uuid input = %q, want none", doc.Tools[byID["uuid"]].Input)
@@ -313,11 +310,6 @@ func TestResultEnvelopes(t *testing.T) {
 			args:     []string{"color", "--json", "--", "#ff0000"},
 			wantCopy: "#FF0000",
 			contains: []string{"rgb(255, 0, 0)"},
-		},
-		{
-			name:     "plate",
-			args:     []string{"plate", "--json", "--", "湘"},
-			contains: []string{"湖南省"},
 		},
 		{
 			name:     "hash",
@@ -504,7 +496,6 @@ func TestResultEnvelopeErrors(t *testing.T) {
 		args []string
 	}{
 		{"color-invalid", []string{"color", "--json", "--", "not-a-color"}},
-		{"plate-invalid", []string{"plate", "--json", "--", "不存在"}},
 		{"url-no-mode", []string{"url", "--json", "--", "x"}},
 		{"base64-decode", []string{"base64", "-d", "--json", "--", "!!!"}},
 		{"unicode-decode", []string{"unicode", "-d", "--json", "--", `\uZZZZ`}},
@@ -715,8 +706,6 @@ func TestAlfredRuns(t *testing.T) {
 		}},
 		{name: "ip-fields", query: "ip 10.0.0.1 255.255.0.0", contains: []string{"255.255.0.0"}},
 		{name: "color", query: "color #00ff00", wantArg: "#00FF00"},
-		{name: "plate", query: "plate 湘", contains: []string{"湖南省"}},
-		{name: "plate-cn-alias", query: "车牌 湘", contains: []string{"湖南省"}},
 		{name: "date", query: "date add 2026-01-01 10", contains: []string{"2026-01-11"}},
 		{name: "date-diff", query: "date diff 2026-01-01 2026-07-26", contains: []string{"Days"}},
 		{name: "json-stdin", query: `json {"a":1,"b":[2,3]}`, contains: []string{`"a": 1`, `"b": [`}},

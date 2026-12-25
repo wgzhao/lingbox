@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 	"github.com/wgzhao/lingbox/internal/dbf"
@@ -269,6 +270,29 @@ func truncate(s string, width int) string {
 		w += rw
 	}
 	return b.String() + "…"
+}
+
+// padRight pads s with spaces to the given display width. CJK characters
+// count as two columns.
+func padRight(s string, width int) string {
+	if w := displayWidth(s); w >= width {
+		return s
+	}
+	return s + strings.Repeat(" ", width-displayWidth(s))
+}
+
+// displayWidth returns the terminal display width of s: CJK characters
+// count as two columns, everything else as one.
+func displayWidth(s string) int {
+	w := 0
+	for _, r := range s {
+		if unicode.Is(unicode.Han, r) {
+			w += 2
+		} else {
+			w++
+		}
+	}
+	return w
 }
 
 func init() {

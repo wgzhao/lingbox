@@ -69,7 +69,6 @@ directory, which is why `info.plist` can call `./script-filter.sh`.
 | `lb ip 10.0.0.0/8` | Subnet breakdown |
 | `lb ip 10.0.0.1 255.255.0.0` | Subnet breakdown from address + mask |
 | `lb color #FF0000` | Hex, RGB and HSL |
-| `lb plate 湘` | Hunan plate regions |
 | `lb date add 2026-01-01 10` | `2026-01-11` |
 | `lb json {"a":1}` | Formatted JSON |
 | `lb ssl example.com` | TLS scan (runs in the background, refreshes automatically) |

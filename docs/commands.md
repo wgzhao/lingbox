@@ -8,10 +8,10 @@
 
 - **基础**：[查看帮助](#查看帮助)
 - **编码与安全**：[URL 编码/解码](#url-编码解码) · [Base64 编码/解码](#base64-编码解码) · [哈希计算 (hash)](#哈希计算-hash) · [JWT 解析 (jwt)](#jwt-解析-jwt) · [一次性密码 (otp)](#一次性密码-otp) · [BCrypt 密码哈希](#bcrypt-密码哈希) · [Unicode 编解码](#unicode-编解码)
-- **生成与计算**：[密码生成](#密码生成) · [UUID 生成](#uuid-生成) · [二维码生成](#二维码生成) · [二维码解码 (qrdecode)](#二维码解码-qrdecode) · [颜色转换](#颜色转换) · [BMI 计算](#bmi-计算) · [进制转换](#进制转换)
+- **生成与计算**：[密码生成](#密码生成) · [UUID 生成](#uuid-生成) · [二维码生成](#二维码生成) · [二维码解码 (qrdecode)](#二维码解码-qrdecode) · [颜色转换](#颜色转换) · [进制转换](#进制转换)
 - **格式、日志与配置**：[格式转换 (convert)](#格式转换-convert) · [JSON 工具 (json)](#json-工具-json) · [文本转换 (text)](#文本转换-text) · [DBF 文件读取 (dbf)](#dbf-文件读取-dbf) · [结构化日志查看与统计 (logview)](#结构化日志查看与统计-logview--logfmt--log) · [结构化配置语义对比 (sdiff)](#结构化配置语义对比-sdiff) · [环境变量模板与 .env 工具 (envtmpl)](#环境变量模板与-env-工具-envtmpl--dotenv--envsubst)
 - **时间与调度**：[日期计算](#日期计算) · [农历 (date lunar)](#农历-date-lunar) · [Cron 表达式 (cron)](#cron-表达式-cron)
-- **终端与本土工具**：[终端图片显示 (imgcat)](#终端图片显示-imgcat) · [剪贴板复制 (copy / clip)](#剪贴板复制-copy--clip) · [中文数字 (cnnum)](#中文数字-cnnum) · [身份证 (idcard)](#身份证-idcard) · [车牌归属地查询 (plate)](#车牌归属地查询-plate)
+- **终端与本土工具**：[终端图片显示 (imgcat)](#终端图片显示-imgcat) · [剪贴板复制 (copy / clip)](#剪贴板复制-copy--clip) · [中文数字 (cnnum)](#中文数字-cnnum) · [身份证 (idcard)](#身份证-idcard)
 - **网络与运维**：[SSL 工具 (ssl)](#ssl-工具-ssl) · [IPv4/IPv6 子网与 CIDR (ipcalc)](#ipv4ipv6-子网计算与-cidr-工具-ipcalc) · [临时 Web 服务器 (webserver)](#临时-web-服务器-webserver) · [IP 归属地查询 (ipgeo)](#ip-归属地查询-ipgeo) · [网络连通性探测 (probe)](#网络连通性探测-probe--tcping) · [DNS 查询与多上游对比 (dns)](#dns-查询与多上游对比-dns--dig) · [轻量 HTTP 压测 (httpbench)](#轻量-http-压测-httpbench--bench) · [本机监听端口与连接统计 (ports)](#本机监听端口与连接统计-ports)
 
 ## 查看帮助
@@ -338,17 +338,6 @@ WTFPL），使用历史区划码的老身份证会给出警告；`--strict` 可�
 ./lingbox color 'light yellow'
 ```
 
-## BMI 计算
-
-```bash
-# 计算 BMI（身高 cm，体重 kg）
-./lingbox bmi 170 65
-# 输出:
-#   Height: 170.0 cm
-#   Weight: 65.0 kg
-#   BMI: 22.5 (Normal weight)
-```
-
 ## 进制转换
 
 ```bash
@@ -578,27 +567,6 @@ cat domains.txt | ./lingbox ssl check -f - --json
 ./lingbox ssl convert cert.pem -o cert.der
 ./lingbox ssl convert cert.der -t pem
 cat cert.der | ./lingbox ssl convert -t pem -o cert.pem
-```
-
-## 车牌归属地查询 (plate)
-
-按省份或直辖市查询车牌代码。参数支持简称（湘）、全称（湖南省）或不带
-行政后缀的名称（湖南）。
-
-```bash
-# 查询单个省份
-./lingbox plate 湘
-./lingbox plate 湖南省
-./lingbox plate 湖南
-
-# 分页列出全国 31 个省级行政区（Enter 下一页，q 退出）
-./lingbox plate
-
-# 调整每页省份数量（交互模式）
-./lingbox plate -n 10
-
-# 非交互：管道或重定向输出时一次性全部打印
-./lingbox plate | grep 湘
 ```
 
 ## IPv4/IPv6 子网计算与 CIDR 工具 (ipcalc)

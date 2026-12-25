@@ -51,10 +51,10 @@ Tab 补全（设置 `LINGBOX_NO_SHELL_SETUP=1` 可跳过）。
 - **日志、配置与文本**：JSON/logfmt 日志实时着色与统计（`logview`）、JSON/YAML/TOML/INI/`.env` 语义 Diff（`sdiff`）、模板变量渲染与脱敏 `.env` 工具（`envtmpl`）、七格式互转（`convert`）、JSON 格式化校验与路径提取（`json`）、文本变换与 DBF 读取
 - **终端与跨 SSH 效率**：跨平台与 SSH OSC 52 剪贴板复制（`copy`）、终端内联图片显示（`imgcat`）、二维码生成与解码（`qrcode`/`qrdecode`）
 - **编解码与安全**：URL、Base64、Unicode、Hash/HMAC（含 SM3）、JWT 验签、TOTP/HOTP、BCrypt
-- **中国本土离线数据**：农历/节气/干支、身份证校验与生成、车牌归属地、中文数字与人民币大写
-- **生成与日常计算**：安全密码、UUID（v1/v4/v7）、日期与时间戳、进制转换、颜色转换、BMI
+- **中国本土离线数据**：农历/节气/干支、身份证校验与生成、中文数字与人民币大写
+- **生成与日常计算**：安全密码、UUID（v1/v4/v7）、日期与时间戳、进制转换、颜色转换
 
-全部 36 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
+全部 34 个功能子命令及 `lb*` 短别名见下方 [命令速查](#命令速查) 与 [完整命令手册](docs/commands.md)。
 
 ## 环境要求
 
@@ -104,7 +104,7 @@ Markdown 转换、图片预览；`ssl` 和 `ipgeo` 在后台运行并自动刷�
 
 ## 精选工具
 
-完整参数与全部 36 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
+完整参数与全部 34 个子命令的详细用法见 [docs/commands.md](docs/commands.md)（[English](docs/commands_en.md)）。下面挑几个最有辨识度、日常高频的工具：
 
 ### 跨 SSH 剪贴板复制 (`copy` / `lbcp`)
 
@@ -163,18 +163,17 @@ lbimg photo.jpg                  # OSC 1337 / Kitty 无损显示，支持 halfbl
 lbip 8.8.8.8 2400:3200::1        # 纯 Go 解析 qqwry.ipdb，IPv4/IPv6 离线查询
 ```
 
-### 中文离线数据工具 (`idcard` / `date lunar` / `cnnum` / `plate`)
+### 中文离线数据工具 (`idcard` / `date lunar` / `cnnum`)
 
 ```bash
 lbid validate 11010519491231002X
 lbdate lunar 2025-01-29
 lbcn 12345.67 -u
-lbplate 湘A
 ```
 
 ## Shell 集成
 
-`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 36 个功能子命令
+`lingbox shell install` 会为 `lingbox` 添加 `lb` 别名、为全部 34 个功能子命令
 添加带 `lb` 前缀的短别名（如 `lbcp`、`lbws`、`lbip`、`lbqr`），并在你登录
 shell 的启动文件中加载 Tab 补全（`~/.bashrc`、`~/.zshrc` 或
 `~/.config/fish/config.fish`）。`install.sh` 脚本安装会自动执行；使用
@@ -245,7 +244,6 @@ GitHub Actions 会自动：
 | `base` | `lbbase` | 进制转换 | `lbbase FF -f hex` |
 | `base64` | `lbb64` | Base64 编解码 | `lbb64 -e 'Hello'` |
 | `bcrypt` | `lbbc` | 密码哈希 | `lbbc -g mypass` |
-| `bmi` | `lbbmi` | BMI 计算 | `lbbmi 170 65` |
 | `cnnum` | `lbcn` | 中文数字/大写金额 | `lbcn 123 -u` |
 | `color` | `lbcol` | 颜色转换 | `lbcol '#FF0000'` |
 | `convert` | `lbconv` | 格式转换（JSON/YAML/CSV/Markdown） | `lbconv -i data.json -o data.yaml` |
@@ -266,7 +264,6 @@ GitHub Actions 会自动：
 | `logview` | `lblog` | JSON/logfmt 日志高亮、过滤与统计 | `tail -f app.log \| lblog --level warn` |
 | `otp` | `lbotp` | TOTP/HOTP 验证码 | `lbotp JBSWY3DPEHPK3PXP` |
 | `password` | `lbpwd` | 随机密码生成 | `lbpwd -l 24 -c 5` |
-| `plate` | `lbplate` | 车牌归属地查询 | `lbplate 湘` |
 | `ports` | `lbports` | 本机监听端口查看与 TCP 状态/来源 IP 连接统计 | `lbports stats 80 -i` |
 | `probe` | `lbprobe` | TCP 拨测、端口扫描与 HTTP 耗时拆解 | `lbprobe https://example.com` |
 | `qrcode` | `lbqr` | 二维码生成 | `lbqr 'text' -o qr.png` |

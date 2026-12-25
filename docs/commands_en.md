@@ -11,7 +11,7 @@ Detailed flags and examples for every `lingbox` subcommand. Run `lingbox shell a
 - **Generators & Calculators**: [Password Generation](#password-generation) · [UUID Generation](#uuid-generation) · [QR Code Generation](#qr-code-generation) · [QR Code Decoding (qrdecode)](#qr-code-decoding-qrdecode) · [Color Conversion](#color-conversion)
 - **Formats, Logs & Config**: [Format Conversion (convert)](#format-conversion-convert) · [JSON Tools (json)](#json-tools-json) · [Text Transforms (text)](#text-transforms-text) · [DBF File Reading (dbf)](#dbf-file-reading-dbf) · [Structured Log Viewer & Stats (logview)](#structured-log-viewer--stats-logview--logfmt--log) · [Semantic Config Diff (sdiff)](#semantic-config-diff-sdiff) · [Environment Templates & .env Utilities (envtmpl)](#environment-templates--env-utilities-envtmpl--dotenv--envsubst)
 - **Date, Time & Scheduling**: [Date & Timestamp (date)](#date--timestamp-date) · [Chinese Lunar Calendar (date lunar)](#chinese-lunar-calendar-date-lunar) · [Cron Expressions (cron)](#cron-expressions-cron)
-- **Terminal & Chinese Utilities**: [Terminal Image Display (imgcat)](#terminal-image-display-imgcat) · [Clipboard Copy (copy / clip)](#clipboard-copy-copy--clip) · [Chinese Numerals (cnnum)](#chinese-numerals-cnnum) · [Chinese ID Card (idcard)](#chinese-id-card-idcard) · [License Plate Lookup (plate)](#license-plate-lookup-plate)
+- **Terminal & Chinese Utilities**: [Terminal Image Display (imgcat)](#terminal-image-display-imgcat) · [Clipboard Copy (copy / clip)](#clipboard-copy-copy--clip) · [Chinese Numerals (cnnum)](#chinese-numerals-cnnum) · [Chinese ID Card (idcard)](#chinese-id-card-idcard)
 - **Network & Ops**: [SSL Certificate Tools (ssl)](#ssl-certificate-tools-ssl) · [IPv4/IPv6 Subnet & CIDR Tools (ipcalc)](#ipv4ipv6-subnet-calculator--cidr-tools-ipcalc) · [Temporary Web Server (webserver)](#temporary-web-server-webserver) · [IP Geolocation (ipgeo)](#ip-geolocation-ipgeo) · [Network Connectivity Probe (probe)](#network-connectivity-probe-probe--tcping) · [DNS Lookup & Multi-Resolver Compare (dns)](#dns-lookup--multi-resolver-compare-dns--dig) · [Lightweight HTTP Load Tester (httpbench)](#lightweight-http-load-tester-httpbench--bench) · [Local Listening Ports & Connection Stats (ports)](#local-listening-ports--connection-stats-ports)
 
 ## General Help
@@ -563,28 +563,6 @@ inferred from `-o`).
 ./lingbox ssl convert cert.pem -o cert.der
 ./lingbox ssl convert cert.der -t pem
 cat cert.der | ./lingbox ssl convert -t pem -o cert.pem
-```
-
-## License Plate Lookup (plate)
-
-Query Chinese license plate codes by province or municipality. The argument
-accepts the one-character abbreviation (湘), the full name (湖南省), or the
-name without its administrative suffix (湖南).
-
-```bash
-# Query one province
-./lingbox plate 湘
-./lingbox plate 湖南省
-./lingbox plate 湖南
-
-# List all 31 provinces, paged (Enter: next page, q: quit)
-./lingbox plate
-
-# More provinces per page (interactive mode)
-./lingbox plate -n 10
-
-# Non-interactive: piped or redirected output prints everything at once
-./lingbox plate | grep 湘
 ```
 
 ## IPv4/IPv6 Subnet Calculator & CIDR Tools (ipcalc)

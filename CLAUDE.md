@@ -51,7 +51,7 @@ Example: `cmd/url.go` parses `-e`/`-d` flags and calls `url.Encode()`/`url.Decod
 
 ### Entry Point
 
-`main.go` calls `cmd.Execute()` — the root Cobra command which adds all subcommands (`url`, `base64`, `hash`, `jwt`, `otp`, `base`, `bcrypt`, `bmi`, `qrcode`, `qrdecode`, `password`, `uuid`, `date`, `cron`, `json`, `convert`, `unicode`, `text`, `cnnum`, `idcard`, `color`, `imgcat`, `copy`, `ssl`, `plate`, `ipcalc`, `webserver`, `dbf`, `ipgeo`, `shell`).
+`main.go` calls `cmd.Execute()` — the root Cobra command which adds all subcommands (`url`, `base64`, `hash`, `jwt`, `otp`, `base`, `bcrypt`, `qrcode`, `qrdecode`, `password`, `uuid`, `date`, `cron`, `json`, `convert`, `unicode`, `text`, `cnnum`, `idcard`, `color`, `imgcat`, `copy`, `ssl`, `ipcalc`, `webserver`, `dbf`, `ipgeo`, `shell`).
 
 ### Dependencies
 
@@ -84,7 +84,6 @@ cmd/
   otp.go                 # TOTP/HOTP generation
   baseconv.go            # Number base conversion
   bcrypt.go              # BCrypt hash/verify
-  bmi.go                 # BMI calculator
   qrcode.go              # QR code generation
   qrdecode.go            # QR code decoding
   password.go            # Password generation
@@ -102,7 +101,6 @@ cmd/
   imgcat.go              # Terminal image display
   copy.go                # Clipboard copy (native + SSH OSC 52)
   ssl.go                 # SSL tools: cert inspection + host scanning
-  plate.go               # License plate region lookup
   ipcalc.go              # IPv4 subnet calculator (ipcalc.pl port)
   webserver.go           # Temporary HTTP server (python http.server port)
   dbf.go                 # dBase/FoxPro DBF reader (info/view/export)
@@ -133,9 +131,6 @@ internal/
   bcrypt/
     bcrypt.go            # BCrypt utility functions
     bcrypt_test.go
-  bmi/
-    bmi.go               # BMI calculation & classification
-    bmi_test.go
   qrcode/
     qrcode.go            # QR code generation functions
     qrcode_test.go
@@ -201,10 +196,6 @@ internal/
     ciphers.go           # Cipher suite security rating database
     host.go              # TLS host scanning (protocols, suites, trust)
     host_test.go
-  plate/
-    data.go              # Plate code database (generated from qq.com page)
-    plate.go             # Province lookup (short/full/suffixless names)
-    plate_test.go
   ipcalc/
     ipcalc.go            # IPv4 parsing, masks, classes, deaggregation (ipcalc.pl port)
     render.go            # ipcalc-style text output with ANSI colors
