@@ -114,31 +114,43 @@ jobs:
           CURRENT_TAG=${GITHUB_REF#refs/tags/}
           echo "Current tag: $CURRENT_TAG"
 
-          PREVIOUS_TAG=$(git describe --tags --abbrev=0 $CURRENT_TAG^ 2>/dev/null || echo "")
-          echo "Previous tag: $PREVIOUS_TAG"
-
-          if [ -z "$PREVIOUS_TAG" ]; then
-            echo "No previous tag found, using all commits"
-            COMMITS=$(git log --pretty=format:"- %s (%h)" --no-merges)
+          NOTES_FILE="docs/releases/${CURRENT_TAG}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            echo "Using curated bilingual release notes from $NOTES_FILE"
+            cp "$NOTES_FILE" release_notes.md
+            echo "" >> release_notes.md
           else
-            echo "Generating notes from $PREVIOUS_TAG to $CURRENT_TAG"
-            COMMITS=$(git log ${PREVIOUS_TAG}..${CURRENT_TAG} --pretty=format:"- %s (%h)" --no-merges)
+            PREVIOUS_TAG=$(git describe --tags --abbrev=0 $CURRENT_TAG^ 2>/dev/null || echo "")
+            echo "Previous tag: $PREVIOUS_TAG"
+
+            if [ -z "$PREVIOUS_TAG" ]; then
+              echo "No previous tag found, using all commits"
+              COMMITS=$(git log --pretty=format:"- %s (%h)" --no-merges)
+            else
+              echo "Generating notes from $PREVIOUS_TAG to $CURRENT_TAG"
+              COMMITS=$(git log ${PREVIOUS_TAG}..${CURRENT_TAG} --pretty=format:"- %s (%h)" --no-merges)
+            fi
+
+            cat > release_notes.md <<EOF
+          ## What's Changed / 更新内容
+
+          ${COMMITS}
+          EOF
+            echo "" >> release_notes.md
           fi
 
-          echo "## What's Changed" > release_notes.md
-          echo "" >> release_notes.md
-          echo "$COMMITS" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "## Downloads" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "- **Linux (x86-64)**: lingbox-linux-x86-64" >> release_notes.md
-          echo "- **Linux (ARM64)**: lingbox-linux-arm64" >> release_notes.md
-          echo "- **Linux packages**: \`sudo apt install ./lingbox_*.deb\` (Debian/Ubuntu) or \`sudo dnf install ./lingbox-*.rpm\` (RHEL/CentOS/Fedora)" >> release_notes.md
-          echo "- **Windows (x86-64)**: lingbox-windows-x86-64.exe" >> release_notes.md
-          echo "- **macOS (x86-64)**: lingbox-macos-x86-64" >> release_notes.md
-          echo "- **macOS (ARM64)**: lingbox-macos-arm64" >> release_notes.md
-          echo "- **Alfred workflow (macOS)**: lingbox.alfredworkflow" >> release_notes.md
-          echo "- **uTools plugin**: lingbox.upx" >> release_notes.md
+          cat >> release_notes.md <<'EOF'
+          ## Downloads / 下载
+
+          - **Linux (x86-64)**: `lingbox-linux-x86-64`
+          - **Linux (ARM64)**: `lingbox-linux-arm64`
+          - **Linux 软件包 / Packages**: `sudo apt install ./lingbox_*.deb` (Debian/Ubuntu) or `sudo dnf install ./lingbox-*.rpm` (RHEL/CentOS/Fedora)
+          - **Windows (x86-64)**: `lingbox-windows-x86-64.exe`
+          - **macOS (x86-64)**: `lingbox-macos-x86-64`
+          - **macOS (ARM64)**: `lingbox-macos-arm64`
+          - **Alfred Workflow (macOS)**: `lingbox.alfredworkflow`
+          - **uTools 插件 / Plugin**: `lingbox.upx`
+          EOF
 
           cat release_notes.md
 
