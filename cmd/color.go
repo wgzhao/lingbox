@@ -16,11 +16,11 @@ var colorCmd = &cobra.Command{
 Accepts input in any common format and outputs all other representations.
 
 Examples:
-  lingboxcolor "#FF0000"
-  lingboxcolor "rgb(255, 0, 0)"
-  lingboxcolor "hsl(0, 100%, 50%)"
-  lingboxcolor "red"
-  lingboxcolor "dark gray"`,
+  lingbox color "#FF0000"
+  lingbox color "rgb(255, 0, 0)"
+  lingbox color "hsl(0, 100%, 50%)"
+  lingbox color "red"
+  lingbox color "dark gray"`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		raw, _ := cmd.Flags().GetBool("raw")

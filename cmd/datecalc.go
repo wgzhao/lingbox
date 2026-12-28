@@ -33,37 +33,44 @@ var dateAddCmd = &cobra.Command{
 Use "--" before negative numbers.
 
 Examples:
-  lingboxdate add 2026-01-01 10
-  lingboxdate add 2026-01-01 -- -30`,
+  lingbox date add 2026-01-01 10
+  lingbox date add 2026-01-01 -- -30`,
 	DisableFlagParsing: true,
-	Args:               cobra.ExactArgs(2),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		// Handle --help manually since DisableFlagParsing disables built-in help
 		for _, a := range args {
 			if a == "--help" || a == "-h" {
-				cmd.Help()
-				return
+				return cmd.Help()
 			}
+		}
+
+		// With flag parsing disabled, Cobra also leaves the optional "--" in args.
+		if len(args) == 3 && args[1] == "--" {
+			args = []string{args[0], args[2]}
+		}
+		if err := cobra.ExactArgs(2)(cmd, args); err != nil {
+			return err
 		}
 
 		dateStr := args[0]
 		days, err := strconv.Atoi(args[1])
 		if err != nil {
 			fmt.Fprintf(cmd.OutOrStderr(), "Error: invalid number of days %q\n", args[1])
-			return
+			return nil
 		}
 
 		result, err := datecalc.AddDays(dateStr, days)
 		if err != nil {
 			fmt.Fprintf(cmd.OutOrStderr(), "Error: %v\n", err)
-			return
+			return nil
 		}
 
 		sign := "+"
 		if days < 0 {
 			sign = ""
 		}
-		fmt.Printf("%s %s%d days = %s\n", dateStr, sign, days, result)
+		fmt.Fprintf(cmd.OutOrStdout(), "%s %s%d days = %s\n", dateStr, sign, days, result)
+		return nil
 	},
 }
 
@@ -76,8 +83,8 @@ Calculate the difference between two dates or datetimes.
 Formats: YYYY-MM-DD or YYYY-MM-DD HH:MM:SS
 
 Examples:
-  lingboxdate diff 2026-01-01 2026-07-26
-  lingboxdate diff "2026-01-01 12:00:00" "2026-01-02 14:30:00"
+  lingbox date diff 2026-01-01 2026-07-26
+  lingbox date diff "2026-01-01 12:00:00" "2026-01-02 14:30:00"
 `),
 	Args: cobra.ExactArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {
