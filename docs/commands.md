@@ -237,10 +237,10 @@ cat pod.json | ./lingbox json get .metadata.name -r
 ```bash
 # 中文转 \uXXXX
 ./lingbox unicode -e '你好世界'
-# 输出: 你好世界
+# 输出: \u4F60\u597D\u4E16\u754C
 
 # \uXXXX 转回中文
-./lingbox unicode -d '你好世界'
+./lingbox unicode -d '\u4F60\u597D\u4E16\u754C'
 # 输出: 你好世界
 
 # 自动识别模式（纯文本→编码，含\u→解码）

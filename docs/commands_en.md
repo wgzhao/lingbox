@@ -313,10 +313,10 @@ macros, and Quartz day modifiers (`L`, `L-n`, `nW`, `dowL`, `dow#n`).
 ```bash
 # Encode Chinese characters to \uXXXX
 ./lingbox unicode -e '你好世界'
-# Output: 你好世界
+# Output: \u4F60\u597D\u4E16\u754C
 
 # Decode \uXXXX back to text
-./lingbox unicode -d '你好世界'
+./lingbox unicode -d '\u4F60\u597D\u4E16\u754C'
 # Output: 你好世界
 
 # Auto-detect mode (encodes if plain text, decodes if \uXXXX)

@@ -14,9 +14,9 @@ var urlCmd = &cobra.Command{
 	Long: `Encode or decode URL strings using standard URL encoding.
 
 Examples:
-  lingboxurl -e 'hello world'
-  lingboxurl -d 'hello+world'
-  lingboxurl -e '你好'`,
+  lingbox url -e 'hello world'
+  lingbox url -d 'hello+world'
+  lingbox url -e '你好'`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		input := args[0]
